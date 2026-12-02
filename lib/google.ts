@@ -3,7 +3,11 @@ import type { Interval } from "./slots.ts";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
-export const SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy"];
+export const SCOPES = [
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.freebusy",
+  "https://www.googleapis.com/auth/gmail.send", // 前日リマインドのメール送信
+];
 
 import { sb, supabaseEnabled } from "./supabase.ts";
 
@@ -145,6 +149,35 @@ export async function listEvents(calendarId: string, timeMin: Date, timeMax: Dat
   return out;
 }
 
+/** 連携アカウントのGmailからメールを送る（前日リマインド用） */
+export async function sendMail(input: { to: string; subject: string; text: string; replyTo?: string }): Promise<void> {
+  if (await isMock()) {
+    console.log("[mock] mail", input.to, input.subject);
+    return;
+  }
+  const b64 = (t: string) => Buffer.from(t, "utf8").toString("base64");
+  const headers = [
+    `To: ${input.to}`,
+    // 長い件名は文字の途中で切らないように15文字ずつに分けてエンコード（1つの塊を75文字以内に）
+    `Subject: ${(Array.from(input.subject).join("").match(/[\s\S]{1,15}/gu) ?? [""]).map((c) => `=?UTF-8?B?${b64(c)}?=`).join("\r\n ")}`,
+    input.replyTo ? `Reply-To: ${input.replyTo}` : "",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+  ].filter(Boolean);
+  const raw = Buffer.from(headers.join("\r\n") + "\r\n\r\n" + b64(input.text).replace(/.{76}/g, "$&\r\n"), "utf8").toString("base64url");
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw }),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    if (res.status === 403 && /insufficient|scope|PERMISSION/i.test(t)) throw new Error("メール送信の許可がありません。管理画面の「Googleカレンダーと連携する」を押し直して、メール送信も許可してください");
+    throw new Error(`gmail send failed: ${res.status} ${t.slice(0, 300)}`);
+  }
+}
+
 export type CreatedEvent = { id: string; htmlLink?: string; meetUrl?: string };
 
 export async function createEvent(input: {
@@ -244,12 +277,18 @@ export async function listBookings(calendarId: string, timeMin: Date, timeMax: D
 }
 
 /** Google 連携が動いているかの確認 */
-export async function connectionStatus(): Promise<{ mode: "mock" | "google"; ok: boolean; detail: string }> {
+export async function connectionStatus(): Promise<{ mode: "mock" | "google"; ok: boolean; detail: string; canMail?: boolean }> {
   if (await isMock()) return { mode: "mock", ok: true, detail: "デモモード（Google未連携・予約はメモリ上に保存）" };
   try {
     const now = new Date();
     await getBusy(["primary"], now, new Date(now.getTime() + 60000));
-    return { mode: "google", ok: true, detail: "Googleカレンダーと連携中" };
+    // メール送信（前日リマインド）の許可があるか
+    let canMail = false;
+    try {
+      const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(await accessToken())}`);
+      canMail = r.ok && String((await r.json()).scope ?? "").includes("gmail.send");
+    } catch {}
+    return { mode: "google", ok: true, detail: "Googleカレンダーと連携中", canMail };
   } catch (e) {
     return { mode: "google", ok: false, detail: String((e as Error).message).slice(0, 200) };
   }

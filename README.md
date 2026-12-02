@@ -66,6 +66,15 @@ http://localhost:3000 を開く。予約はメモリ上に保存されます。
 4. 公式アカウントを通知したいLINEグループに招待（自動で通知先に登録）。止めるときはグループで「解除」と送る
 5. 管理画面の「LINEにテスト通知」で確認
 
+## 前日リマインド
+
+毎日18時ごろ（Vercel の定期実行 `vercel.json`）、翌日に予約がある方へ、連携アカウントのGmailから案内メールを送ります（日時・内容・担当・Meet/Zoomのリンク・キャンセル用リンク）。
+
+- Vercel に `CRON_SECRET`（英数字30文字以上）を設定
+- Google連携で「メール送信」も許可が必要（管理画面に案内が出たら連携し直す）
+- 管理画面の「明日の分を今すぐ送る」で手動送信も可能。送った記録は `bookings.reminder_sent_at`（二重送信しない）
+- 設定画面でオン・オフ可
+
 ## 4. 公開（例: Vercel）
 
 GitHubにpushして [Vercel](https://vercel.com) でインポート → Environment Variables に `.env.local` と同じ値（`MOCK_GOOGLE` 以外）を設定 → デプロイ。

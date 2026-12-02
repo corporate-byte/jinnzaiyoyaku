@@ -38,3 +38,17 @@ export async function listBookingsDb(from: Date, to: Date): Promise<Booking[]> {
     company: r.company ?? "", message: r.message ?? "", meetUrl: r.meet_url ?? undefined,
   }));
 }
+
+export type ReminderRow = Row & { reminder_sent_at: string | null };
+
+/** 期間内に始まる、まだリマインドを送っていない確定済みの予約 */
+export async function listForReminder(from: Date, to: Date): Promise<ReminderRow[]> {
+  const q = new URLSearchParams({ select: "*", status: "eq.confirmed", reminder_sent_at: "is.null", order: "start_at.asc" });
+  q.append("start_at", `gte.${from.toISOString()}`);
+  q.append("start_at", `lt.${to.toISOString()}`);
+  return (await (await sb(`/bookings?${q}`)).json()) as ReminderRow[];
+}
+
+export async function markReminded(id: string): Promise<void> {
+  await sb(`/bookings?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ reminder_sent_at: new Date().toISOString() }) });
+}

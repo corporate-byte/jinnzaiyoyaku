@@ -9,6 +9,7 @@ import { connectionStatus, listBookings, type Booking } from "@/lib/google.ts";
 import { addDays, formatJa, localDateStr, zonedToUtc } from "@/lib/time.ts";
 import AdminCancelButton from "@/components/AdminCancelButton";
 import LineTestButton from "@/components/LineTestButton";
+import ReminderButton from "@/components/ReminderButton";
 import { lineEnabled, listTargets } from "@/lib/line.ts";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         {(status.mode === "mock" || !status.ok) && (
           <a className="btn sm" style={{ marginLeft: 12 }} href="/api/auth/google">Googleカレンダーと連携する</a>
         )}
-        {status.mode === "google" && status.ok && (
+        {status.mode === "google" && status.ok && status.canMail === false && (
+          <a className="btn sm" style={{ marginLeft: 12 }} href="/api/auth/google">前日リマインドのため連携し直す（メール送信を許可）</a>
+        )}
+        {status.mode === "google" && status.ok && status.canMail !== false && (
           <a className="small" style={{ marginLeft: 12 }} href="/api/auth/google">別のアカウントで連携し直す</a>
         )}
       </div>
@@ -90,6 +94,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         ) : (
           <>LINE通知：未設定</>
         )}
+      </div>
+
+      <div className="status line">
+        前日リマインド：{config.reminderEnabled ? "オン（毎日18時ごろ、翌日の予約の方にメール）" : "オフ"}
+        {config.reminderEnabled && <span style={{ marginLeft: 12 }}><ReminderButton /></span>}
       </div>
 
       {!past && (
