@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/settings.ts";
 import { listBookingsDb } from "@/lib/bookingsDb.ts";
 import { supabaseEnabled } from "@/lib/supabase.ts";
 import { isAdmin } from "@/lib/admin.ts";
-import { connectionStatus, listBookings, type Booking } from "@/lib/google.ts";
+import { connectionStatus, listBookings, mailAccount, type Booking } from "@/lib/google.ts";
 import { addDays, formatJa, localDateStr, zonedToUtc } from "@/lib/time.ts";
 import AdminCancelButton from "@/components/AdminCancelButton";
 import LineTestButton from "@/components/LineTestButton";
@@ -38,6 +38,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       : fetchBookings(now, zonedToUtc(addDays(today, 61), "00:00", tz))
     ).catch((e) => (console.error(e), null)),
   ]);
+  const mailFrom = await mailAccount().catch(() => null);
   const lineTargets = lineEnabled() ? await listTargets().then((t) => t.length).catch(() => null) : 0;
   const list = past ? (bookings ?? []).slice().reverse() : bookings ?? [];
 
@@ -77,10 +78,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         {(status.mode === "mock" || !status.ok) && (
           <a className="btn sm" style={{ marginLeft: 12 }} href="/api/auth/google">Googleカレンダーと連携する</a>
         )}
-        {status.mode === "google" && status.ok && status.canMail === false && (
-          <a className="btn sm" style={{ marginLeft: 12 }} href="/api/auth/google">前日リマインドのため連携し直す（メール送信を許可）</a>
-        )}
-        {status.mode === "google" && status.ok && status.canMail !== false && (
+        {status.mode === "google" && status.ok && (
           <a className="small" style={{ marginLeft: 12 }} href="/api/auth/google">別のアカウントで連携し直す</a>
         )}
       </div>
@@ -98,7 +96,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
       <div className="status line">
         前日リマインド：{config.reminderEnabled ? "オン（毎日18時ごろ、翌日の予約の方にメール）" : "オフ"}
-        {config.reminderEnabled && <span style={{ marginLeft: 12 }}><ReminderButton /></span>}
+        {config.reminderEnabled && (
+          <>
+            <span style={{ marginLeft: 12 }}>
+              送信元：{mailFrom ?? "未連携"}{" "}
+              <a className={mailFrom ? "small" : "btn sm"} href="/api/auth/google?for=mail">{mailFrom ? "変更" : "送信元のGmailを連携"}</a>
+            </span>
+            {mailFrom && <span style={{ marginLeft: 12 }}><ReminderButton /></span>}
+          </>
+        )}
       </div>
 
       {!past && (

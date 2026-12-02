@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authUrl } from "@/lib/google.ts";
+import { authUrl, MAIL_SCOPES, SCOPES } from "@/lib/google.ts";
 import { safeEqual, sign } from "@/lib/sign.ts";
 import { isAdmin } from "@/lib/admin.ts";
 
@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
   }
   if (!process.env.GOOGLE_CLIENT_ID) return new NextResponse("Vercel の環境変数 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / APP_URL を設定して Redeploy してください", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const appUrl = (process.env.APP_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "");
-  const nonce = crypto.randomUUID();
-  return NextResponse.redirect(authUrl(`${appUrl}/api/auth/google/callback`, `${nonce}.${sign(nonce)}`));
+  // ?for=mail のときは、リマインドの送信元（Gmail）として連携
+  const kind = req.nextUrl.searchParams.get("for") === "mail" ? "mail" : "calendar";
+  const nonce = `${kind}-${crypto.randomUUID()}`;
+  return NextResponse.redirect(authUrl(`${appUrl}/api/auth/google/callback`, `${nonce}.${sign(nonce)}`, kind === "mail" ? MAIL_SCOPES : SCOPES));
 }

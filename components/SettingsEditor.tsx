@@ -78,7 +78,7 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
         </div>
         <label className="field field-check" style={{ marginTop: 10 }}>
           <input type="checkbox" checked={s.reminderEnabled} onChange={(e) => up((d) => void (d.reminderEnabled = e.target.checked))} />
-          前日リマインドを送る（毎日18時ごろ、翌日に予約がある方へ、連携アカウントのGmailからメール）
+          前日リマインドを送る（毎日18時ごろ、翌日に予約がある方へメール。送信元のGmailは管理画面で連携）
         </label>
         <p className="muted small">メールアドレスを入れると、<b>空き時間はこの担当者のカレンダーだけで判定</b>します（連携アカウントの他の予定は見ません。この予約アプリで入った予約どうしは重なりません）。予約が入るたびに担当者にもGoogleカレンダーの招待が届きます。担当者のカレンダーは、連携アカウントに「すべての予定の詳細」で共有しておいてください。</p>
       </section>

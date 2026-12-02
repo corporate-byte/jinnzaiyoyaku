@@ -3,55 +3,71 @@ import type { Interval } from "./slots.ts";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
+// カレンダー用の連携（予約を入れるアカウント）
 export const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
-  "https://www.googleapis.com/auth/gmail.send", // 前日リマインドのメール送信
 ];
+// リマインドのメール送信用の連携（送信元のアカウント。カレンダーとは別のアカウントでもよい）
+export const MAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send", "openid", "email"];
+
+export type GoogleKind = "calendar" | "mail";
+const ROW_ID: Record<GoogleKind, number> = { calendar: 1, mail: 2 };
 
 import { sb, supabaseEnabled } from "./supabase.ts";
 
-// 連携の鍵（リフレッシュトークン）は、環境変数 GOOGLE_REFRESH_TOKEN か Supabase の booking_google に保存したもの
-let tokenCache: { v: string | null; at: number } | null = null;
-async function refreshToken(): Promise<string | null> {
-  if (process.env.GOOGLE_REFRESH_TOKEN) return process.env.GOOGLE_REFRESH_TOKEN;
-  if (!supabaseEnabled()) return null;
-  if (tokenCache && Date.now() - tokenCache.at < 30000) return tokenCache.v;
+// 連携の鍵（リフレッシュトークン）は Supabase の booking_google（カレンダー用は環境変数 GOOGLE_REFRESH_TOKEN でも可）
+const tokenCache: Partial<Record<GoogleKind, { v: string | null; email: string | null; at: number }>> = {};
+async function tokenRow(kind: GoogleKind): Promise<{ v: string | null; email: string | null }> {
+  if (kind === "calendar" && process.env.GOOGLE_REFRESH_TOKEN) return { v: process.env.GOOGLE_REFRESH_TOKEN, email: null };
+  if (!supabaseEnabled()) return { v: null, email: null };
+  const c = tokenCache[kind];
+  if (c && Date.now() - c.at < 30000) return c;
   try {
-    const rows = (await (await sb("/booking_google?select=refresh_token&id=eq.1")).json()) as { refresh_token: string }[];
-    tokenCache = { v: rows[0]?.refresh_token ?? null, at: Date.now() };
+    const rows = (await (await sb(`/booking_google?select=refresh_token,account_email&id=eq.${ROW_ID[kind]}`)).json()) as { refresh_token: string; account_email: string | null }[];
+    tokenCache[kind] = { v: rows[0]?.refresh_token ?? null, email: rows[0]?.account_email ?? null, at: Date.now() };
   } catch (e) {
     console.error(e);
-    tokenCache = { v: null, at: Date.now() };
+    tokenCache[kind] = { v: null, email: null, at: Date.now() };
   }
-  return tokenCache.v;
+  return tokenCache[kind]!;
+}
+async function refreshToken(kind: GoogleKind = "calendar"): Promise<string | null> {
+  return (await tokenRow(kind)).v;
+}
+
+/** リマインドの送信元として連携しているメールアドレス（未連携なら null） */
+export async function mailAccount(): Promise<string | null> {
+  const r = await tokenRow("mail");
+  return r.v ? r.email ?? "（連携済み）" : null;
 }
 
 /** 連携ボタンで取得したリフレッシュトークンを保存（Supabase） */
-export async function saveRefreshToken(token: string): Promise<boolean> {
+export async function saveRefreshToken(token: string, kind: GoogleKind = "calendar", email?: string | null): Promise<boolean> {
   if (!supabaseEnabled()) return false;
   await sb("/booking_google?on_conflict=id", {
     method: "POST",
     prefer: "resolution=merge-duplicates,return=minimal",
-    body: JSON.stringify({ id: 1, refresh_token: token, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ id: ROW_ID[kind], refresh_token: token, account_email: email ?? null, updated_at: new Date().toISOString() }),
   });
-  tokenCache = null;
-  cached = null;
+  delete tokenCache[kind];
+  delete cached[kind];
   return true;
 }
 
 /** Google と連携していない（デモ動作）か */
 export async function isMock(): Promise<boolean> {
   if (process.env.MOCK_GOOGLE === "1" || !process.env.GOOGLE_CLIENT_ID) return true;
-  return !(await refreshToken());
+  return !(await refreshToken("calendar"));
 }
 
-let cached: { token: string; exp: number; rt: string } | null = null;
+const cached: Partial<Record<GoogleKind, { token: string; exp: number; rt: string }>> = {};
 
-async function accessToken(): Promise<string> {
-  const rt = await refreshToken();
-  if (!rt) throw new Error("Googleカレンダーと連携されていません");
-  if (cached && cached.rt === rt && cached.exp > Date.now() + 60000) return cached.token;
+async function accessToken(kind: GoogleKind = "calendar"): Promise<string> {
+  const rt = await refreshToken(kind);
+  if (!rt) throw new Error(kind === "mail" ? "リマインドの送信元アカウントが連携されていません" : "Googleカレンダーと連携されていません");
+  const c = cached[kind];
+  if (c && c.rt === rt && c.exp > Date.now() + 60000) return c.token;
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -64,12 +80,13 @@ async function accessToken(): Promise<string> {
   });
   if (!res.ok) {
     const t = await res.text();
-    if (/invalid_grant/.test(t)) throw new Error("Google連携の期限が切れました。管理画面の「Googleカレンダーと連携する」を押し直してください");
+    if (/invalid_grant/.test(t))
+      throw new Error(kind === "mail" ? "メール送信の連携が切れました。管理画面の「送信元のGmailを連携」を押し直してください" : "Google連携の期限が切れました。管理画面の「Googleカレンダーと連携する」を押し直してください");
     throw new Error(`Google token refresh failed: ${res.status} ${t}`);
   }
   const j = await res.json();
-  cached = { token: j.access_token, exp: Date.now() + j.expires_in * 1000, rt };
-  return cached.token;
+  cached[kind] = { token: j.access_token, exp: Date.now() + j.expires_in * 1000, rt };
+  return j.access_token;
 }
 
 async function gfetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -168,12 +185,12 @@ export async function sendMail(input: { to: string; subject: string; text: strin
   const raw = Buffer.from(headers.join("\r\n") + "\r\n\r\n" + b64(input.text).replace(/.{76}/g, "$&\r\n"), "utf8").toString("base64url");
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${await accessToken("mail")}`, "Content-Type": "application/json" },
     body: JSON.stringify({ raw }),
   });
   if (!res.ok) {
     const t = await res.text();
-    if (res.status === 403 && /insufficient|scope|PERMISSION/i.test(t)) throw new Error("メール送信の許可がありません。管理画面の「Googleカレンダーと連携する」を押し直して、メール送信も許可してください");
+    if (res.status === 403 && /insufficient|scope|PERMISSION/i.test(t)) throw new Error("メール送信の許可がありません。管理画面の「送信元のGmailを連携」を押し直して、メール送信を許可してください");
     throw new Error(`gmail send failed: ${res.status} ${t.slice(0, 300)}`);
   }
 }
@@ -277,18 +294,12 @@ export async function listBookings(calendarId: string, timeMin: Date, timeMax: D
 }
 
 /** Google 連携が動いているかの確認 */
-export async function connectionStatus(): Promise<{ mode: "mock" | "google"; ok: boolean; detail: string; canMail?: boolean }> {
+export async function connectionStatus(): Promise<{ mode: "mock" | "google"; ok: boolean; detail: string }> {
   if (await isMock()) return { mode: "mock", ok: true, detail: "デモモード（Google未連携・予約はメモリ上に保存）" };
   try {
     const now = new Date();
     await getBusy(["primary"], now, new Date(now.getTime() + 60000));
-    // メール送信（前日リマインド）の許可があるか
-    let canMail = false;
-    try {
-      const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(await accessToken())}`);
-      canMail = r.ok && String((await r.json()).scope ?? "").includes("gmail.send");
-    } catch {}
-    return { mode: "google", ok: true, detail: "Googleカレンダーと連携中", canMail };
+    return { mode: "google", ok: true, detail: "Googleカレンダーと連携中" };
   } catch (e) {
     return { mode: "google", ok: false, detail: String((e as Error).message).slice(0, 200) };
   }
@@ -317,12 +328,12 @@ export async function cancelEvent(calendarId: string, eventId: string): Promise<
 }
 
 // ---------- OAuth（初回連携用） ----------
-export function authUrl(redirectUri: string, state: string): string {
+export function authUrl(redirectUri: string, state: string, scopes: string[] = SCOPES): string {
   const p = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID ?? "",
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: scopes.join(" "),
     access_type: "offline",
     prompt: "select_account consent", // 毎回アカウントを選べるように
     state,
@@ -330,7 +341,7 @@ export function authUrl(redirectUri: string, state: string): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
 }
 
-export async function exchangeCode(code: string, redirectUri: string): Promise<{ refresh_token?: string }> {
+export async function exchangeCode(code: string, redirectUri: string): Promise<{ refresh_token?: string; id_token?: string }> {
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },

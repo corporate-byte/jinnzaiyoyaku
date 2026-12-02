@@ -10,10 +10,11 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const [nonce, sig] = (q.get("state") ?? "").split(".");
   if (!nonce || !sig || !verify(nonce, sig)) return new NextResponse("Invalid state", { status: 403 });
+  const kind = nonce.startsWith("mail-") ? "mail" : "calendar";
   const code = q.get("code");
   if (!code) return new NextResponse(`連携がキャンセルされました: ${esc(q.get("error") ?? "")}`, { status: 400 });
   const appUrl = (process.env.APP_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "");
-  let tok: { refresh_token?: string };
+  let tok: { refresh_token?: string; id_token?: string };
   try {
     tok = await exchangeCode(code, `${appUrl}/api/auth/google/callback`);
   } catch (e) {
@@ -28,7 +29,14 @@ export async function GET(req: NextRequest) {
   let saved = false;
   if (tok.refresh_token) {
     try {
-      saved = await saveRefreshToken(tok.refresh_token);
+      // 送信元のアドレス（id_token の email）を記録して管理画面に表示
+      let email: string | null = null;
+      if (tok.id_token) {
+        try {
+          email = JSON.parse(Buffer.from(tok.id_token.split(".")[1], "base64url").toString("utf8")).email ?? null;
+        } catch {}
+      }
+      saved = await saveRefreshToken(tok.refresh_token, kind, email);
     } catch (e) {
       console.error(e);
     }
@@ -37,7 +45,9 @@ export async function GET(req: NextRequest) {
 <body style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.7">
 ${
   saved
-    ? `<h1>✅ Googleカレンダーと連携しました</h1><p>これで予約がGoogleカレンダーに入るようになりました。</p><p><a href="/admin">管理画面に戻る</a></p>`
+    ? kind === "mail"
+      ? `<h1>✅ リマインドの送信元を連携しました</h1><p>前日リマインドのメールは、このアカウントのGmailから送られます。</p><p><a href="/admin">管理画面に戻る</a></p>`
+      : `<h1>✅ Googleカレンダーと連携しました</h1><p>これで予約がGoogleカレンダーに入るようになりました。</p><p><a href="/admin">管理画面に戻る</a></p>`
     : tok.refresh_token
       ? `<h1>Google カレンダー連携</h1><p>データベースに保存できなかったため、下の文字列を Vercel の環境変数 <code>GOOGLE_REFRESH_TOKEN</code> に設定して Redeploy してください。</p>
 <textarea readonly style="width:100%;height:90px">${esc(tok.refresh_token)}</textarea><p style="color:#b00">※このトークンは他人に見せないでください。</p>`
