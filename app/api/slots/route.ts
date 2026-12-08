@@ -4,6 +4,7 @@ import { findMenu, getSettings, rulesOf } from "@/lib/settings.ts";
 import { computeSlots } from "@/lib/slots.ts";
 import { addDays } from "@/lib/time.ts";
 import { getAvailability, rangeFor } from "@/lib/availability.ts";
+import { notifyLine } from "@/lib/line.ts";
 
 export const dynamic = "force-dynamic";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,6 +25,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ timeZone: s.timeZone, slots: computeSlots(ev, rulesOf(s), av.busy, from, to, new Date(), av.windows) });
   } catch (e) {
     console.error(e);
-    return NextResponse.json({ error: "カレンダーの取得に失敗しました" }, { status: 502 });
+    const g = globalThis as unknown as { __slotAlertAt?: number };
+    if (/連携|invalid_grant|token/i.test(String((e as Error).message)) && Date.now() - (g.__slotAlertAt ?? 0) > 6 * 3600e3) {
+      g.__slotAlertAt = Date.now();
+      await notifyLine(`⚠ 面談予約：予約ページで空き枠を取得できませんでした（Googleカレンダーの連携切れの可能性）。\n管理画面からつなぎ直してください：${(process.env.APP_URL || req.nextUrl.origin).replace(/\/+$/, "")}/admin`).catch(() => 0);
+    }
+    return NextResponse.json({ error: "ただいま予約枠を表示できません。時間をおいて再度お試しください。" }, { status: 502 });
   }
 }
