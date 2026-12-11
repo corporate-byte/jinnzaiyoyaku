@@ -11,18 +11,21 @@ export function reminderText(r: ReminderRow, s: Settings, appUrl: string): { sub
   const when = `${formatJa(start, s.timeZone, { month: "long", day: "numeric", weekday: "short" })} ${formatJa(start, s.timeZone, { hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
   const menu = s.eventTypes.find((e) => e.slug === r.slug);
   const loc = menu?.location;
-  const place = r.meet_url
+  const store = r.store_id ? s.stores.find((st) => st.id === r.store_id) : undefined;
+  const place = r.store_name
+    ? `場所：${r.store_name}${store?.address ? `（${store.address}）` : ""}`
+    : r.meet_url
     ? `Google Meet：${r.meet_url}`
     : loc?.type === "zoom" ? `Zoom：${loc.url}` : loc?.type === "in_person" ? `場所：${loc.address}` : loc?.type === "phone" ? "お電話でご連絡します" : "";
-  const details = [`■ 日時：${when}`, `■ 内容：${r.menu}`, s.hostName && `■ 担当：${s.hostName}`, place && `■ ${place}`].filter(Boolean).join("\n");
+  const details = [`■ 日時：${when}`, `■ 内容：${r.menu}`, (r.trainer_name || s.hostName) && `■ 担当：${r.trainer_name || s.hostName}`, place && `■ ${place}`].filter(Boolean).join("\n");
   const text = [
     `${r.name} 様`,
-    `${s.teamName}です。明日の面談のご案内です。`,
+    `${s.teamName}です。明日の${r.store_name ? "ご予約" : "面談"}のご案内です。`,
     details,
-    "当日はお時間になりましたら上記からご参加ください。\nご都合が悪くなった場合は、下記からキャンセルできます。\n" + `${appUrl}/cancel/${r.id}?sig=${sign(r.id)}`,
+    (r.store_name ? "当日はお時間までに店舗へお越しください。" : "当日はお時間になりましたら上記からご参加ください。") + "\nご都合が悪くなった場合は、下記からキャンセルできます。\n" + `${appUrl}/cancel/${r.id}?sig=${sign(r.id)}`,
     `お会いできるのを楽しみにしております。\n${s.teamName}`,
   ].join("\n\n");
-  return { subject: `【明日】面談のご案内 ${when}`, text };
+  return { subject: `【明日】${r.store_name ? "ご予約" : "面談"}のご案内 ${when}`, text };
 }
 
 export async function sendTomorrowReminders(appUrl: string): Promise<{ sent: number; failed: number; skipped?: string; errors: string[] }> {

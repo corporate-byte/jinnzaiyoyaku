@@ -22,3 +22,15 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }
+
+// ---- 同じコードで複数の予約サイトを動かす（面談予約 / パーソナル予約） ----
+// DB_PREFIX="personal_" のサイトは personal_bookings などの表を使う。Google連携・LINE通知先の表は共通。
+export const DB_PREFIX = (process.env.DB_PREFIX ?? "").trim();
+/** このサイトの識別子（予定の印などに使う） */
+export const SITE_ID = DB_PREFIX ? DB_PREFIX.replace(/_+$/, "") : "mendan";
+/** パーソナル予約（店舗・トレーナーあり）のサイトか */
+export const IS_PERSONAL = SITE_ID === "personal";
+/** LINE通知の頭に付ける名前 */
+export const SITE_LABEL = process.env.SITE_LABEL ?? (IS_PERSONAL ? "【パーソナル】" : "");
+/** このサイト用の表名・関数名 */
+export const T = (name: "bookings" | "booking_get_settings" | "booking_save_settings") => `${DB_PREFIX}${name}`;

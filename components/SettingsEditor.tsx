@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Settings, Menu } from "@/lib/settings";
+import type { Settings, Menu, Hours, Store, Trainer } from "@/lib/settings";
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
@@ -22,7 +22,51 @@ const newMenu = (n: number): Menu => ({
   active: true,
 });
 
-export default function SettingsEditor({ initial }: { initial: Settings }) {
+/** 曜日ごとの受付時間の編集（全体・店舗ごとで共通） */
+function HoursEditor({ hours, edit }: { hours: Hours; edit: (f: (h: Hours) => void) => void }) {
+  return (
+    <div className="hours-edit">
+      {DAYS.map((w) => {
+        const list = hours[w] ?? [];
+        return (
+          <div key={w} className="hour-row">
+            <span className={`wd-l ${w === 0 ? "sun" : w === 6 ? "sat" : ""}`}>{WEEK[w]}</span>
+            <div className="ranges">
+              {list.length === 0 && <span className="muted">休み</span>}
+              {list.map((r, i) => (
+                <span key={i} className="range">
+                  <input type="time" step={900} value={r.start} onChange={(e) => edit((h) => void (h[w][i].start = e.target.value))} />
+                  〜
+                  <input type="time" step={900} value={r.end} onChange={(e) => edit((h) => void (h[w][i].end = e.target.value))} />
+                  <button className="x" aria-label="削除" onClick={() => edit((h) => void h[w].splice(i, 1))}>×</button>
+                </span>
+              ))}
+              <button
+                className="link small"
+                onClick={() =>
+                  edit((h) => {
+                    h[w] ??= [];
+                    const last = h[w].at(-1);
+                    h[w].push(last ? { start: last.end < "18:00" ? last.end : "18:00", end: "19:00" } : { start: "10:00", end: "19:00" });
+                  })
+                }
+              >
+                ＋時間帯
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// 店舗・トレーナーのIDは自動（他と重ならない番号）
+const uid = (prefix: string, n: number) => `${prefix}-${n}-${Math.random().toString(36).slice(2, 6)}`;
+const newStore = (n: number, hours: Hours): Store => ({ id: uid("store", n), name: `店舗${n}`, address: "", weeklyHours: structuredClone(hours), active: true });
+const newTrainer = (n: number): Trainer => ({ id: uid("t", n), name: `トレーナー${n}`, email: "", storeIds: [], active: true });
+
+export default function SettingsEditor({ initial, personal = false }: { initial: Settings; personal?: boolean }) {
   const [s, setS] = useState<Settings>(initial);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -66,7 +110,8 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
           チーム名（予約ページの上に表示）
           <input value={s.teamName} onChange={(e) => up((d) => void (d.teamName = e.target.value))} />
         </label>
-        <div className="menu-form" style={{ padding: "12px 0 0" }}>
+        {!personal && (
+          <div className="menu-form" style={{ padding: "12px 0 0" }}>
           <label className="field">
             担当者名（予約ページに表示）
             <input value={s.hostName} placeholder="例：松本" onChange={(e) => up((d) => void (d.hostName = e.target.value))} />
@@ -76,13 +121,17 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
             <input type="email" value={s.hostEmail} placeholder="例：matsumoto@example.com" onChange={(e) => up((d) => void (d.hostEmail = e.target.value))} />
           </label>
         </div>
+        )}
         <label className="field field-check" style={{ marginTop: 10 }}>
           <input type="checkbox" checked={s.reminderEnabled} onChange={(e) => up((d) => void (d.reminderEnabled = e.target.checked))} />
           前日リマインドを送る（毎日18時ごろ、翌日に予約がある方へメール。送信元のGmailは管理画面で連携）
         </label>
-        <p className="muted small">メールアドレスを入れると、<b>空き時間はこの担当者のカレンダーだけで判定</b>します（連携アカウントの他の予定は見ません。この予約アプリで入った予約どうしは重なりません）。予約が入るたびに担当者にもGoogleカレンダーの招待が届きます。担当者のカレンダーは、連携アカウントに「すべての予定の詳細」で共有しておいてください。</p>
+        {!personal && (
+          <p className="muted small">メールアドレスを入れると、<b>空き時間はこの担当者のカレンダーだけで判定</b>します（連携アカウントの他の予定は見ません。この予約アプリで入った予約どうしは重なりません）。予約が入るたびに担当者にもGoogleカレンダーの招待が届きます。担当者のカレンダーは、連携アカウントに「すべての予定の詳細」で共有しておいてください。</p>
+        )}
       </section>
 
+      {!personal && (
       <section className="card pad">
         <h2>受付時間</h2>
         <div className="mode-pick">
@@ -108,39 +157,116 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
         ) : (
           <p className="muted small">曜日ごとに受け付ける時間帯。「＋時間帯」で昼休みを分けるなど複数設定できます。Googleカレンダーに予定がある時間は予約できません。</p>
         )}
-        <div className="hours-edit">
-          {DAYS.map((w) => {
-            const list = s.weeklyHours[w];
-            return (
-              <div key={w} className="hour-row">
-                <span className={`wd-l ${w === 0 ? "sun" : w === 6 ? "sat" : ""}`}>{WEEK[w]}</span>
-                <div className="ranges">
-                  {list.length === 0 && <span className="muted">休み</span>}
-                  {list.map((r, i) => (
-                    <span key={i} className="range">
-                      <input type="time" step={900} value={r.start} onChange={(e) => up((d) => void (d.weeklyHours[w][i].start = e.target.value))} />
-                      〜
-                      <input type="time" step={900} value={r.end} onChange={(e) => up((d) => void (d.weeklyHours[w][i].end = e.target.value))} />
-                      <button className="x" aria-label="削除" onClick={() => up((d) => void d.weeklyHours[w].splice(i, 1))}>×</button>
-                    </span>
-                  ))}
+        <HoursEditor hours={s.weeklyHours} edit={(f) => up((d) => f(d.weeklyHours))} />
+      </section>
+      )}
+
+      {personal && (
+        <section className="card pad">
+          <div className="section-head">
+            <h2>店舗</h2>
+            <button className="btn sm" onClick={() => up((d) => void d.stores.push(newStore(d.stores.length + 1, d.weeklyHours)))}>＋ 店舗を追加</button>
+          </div>
+          <p className="muted small">お客様は予約ページで店舗を選びます。受付時間は店舗ごとに決めます（その時間の中で、担当トレーナーの誰かが空いていれば予約できます）。</p>
+          {s.stores.length === 0 && <p className="muted">まだ店舗がありません。</p>}
+          {s.stores.map((st, i) => (
+            <div key={i} className="menu-edit" style={{ borderLeftColor: st.active ? "var(--accent)" : "#ccc" }}>
+              <div className="menu-form">
+                <label className="field">
+                  店舗名
+                  <input value={st.name} onChange={(e) => up((d) => void (d.stores[i].name = e.target.value))} />
+                </label>
+                <label className="field">
+                  住所（予約の案内・カレンダーに載ります）
+                  <input value={st.address} onChange={(e) => up((d) => void (d.stores[i].address = e.target.value))} />
+                </label>
+                <label className="field field-check">
+                  <input type="checkbox" checked={st.active} onChange={(e) => up((d) => void (d.stores[i].active = e.target.checked))} />
+                  予約ページに出す
+                </label>
+                <div className="field full">
+                  受付時間
+                  <HoursEditor hours={st.weeklyHours} edit={(f) => up((d) => f(d.stores[i].weeklyHours))} />
+                </div>
+                <div className="field full menu-actions">
                   <button
-                    className="link small"
-                    onClick={() =>
-                      up((d) => {
-                        const last = d.weeklyHours[w].at(-1);
-                        d.weeklyHours[w].push(last ? { start: last.end < "18:00" ? last.end : "18:00", end: "19:00" } : { start: "10:00", end: "19:00" });
-                      })
-                    }
+                    className="link danger-text small"
+                    onClick={() => {
+                      if (confirm(`「${st.name}」を削除しますか？（保存するまで確定しません）`)) up((d) => void d.stores.splice(i, 1));
+                    }}
                   >
-                    ＋時間帯
+                    この店舗を削除
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {personal && (
+        <section className="card pad">
+          <div className="section-head">
+            <h2>トレーナー</h2>
+            <button className="btn sm" onClick={() => up((d) => void d.trainers.push(newTrainer(d.trainers.length + 1)))}>＋ トレーナーを追加</button>
+          </div>
+          <p className="muted small">
+            予約が入ると、その時間に空いているトレーナーに自動で割り当てます（その日の予約が少ない人から）。メールアドレスを入れると、そのトレーナーのGoogleカレンダーの予定とかぶる時間は割り当てず、予約の招待も届きます（カレンダーは連携アカウントに「予定の表示（時間枠のみ）」以上で共有してください）。
+          </p>
+          {s.trainers.length === 0 && <p className="muted">まだトレーナーがいません。</p>}
+          {s.trainers.map((t, i) => (
+            <div key={i} className="menu-edit" style={{ borderLeftColor: t.active ? "var(--accent)" : "#ccc" }}>
+              <div className="menu-form">
+                <label className="field">
+                  名前
+                  <input value={t.name} onChange={(e) => up((d) => void (d.trainers[i].name = e.target.value))} />
+                </label>
+                <label className="field">
+                  メールアドレス（Googleカレンダー）
+                  <input type="email" value={t.email} onChange={(e) => up((d) => void (d.trainers[i].email = e.target.value))} />
+                </label>
+                <label className="field field-check">
+                  <input type="checkbox" checked={t.active} onChange={(e) => up((d) => void (d.trainers[i].active = e.target.checked))} />
+                  予約を受ける
+                </label>
+                <div className="field full">
+                  担当する店舗
+                  <div className="chips">
+                    {s.stores.length === 0 && <span className="muted small">先に店舗を追加してください</span>}
+                    {s.stores.map((st) => (
+                      <label key={st.id} className="chip">
+                        <input
+                          type="checkbox"
+                          checked={t.storeIds.includes(st.id)}
+                          onChange={(e) =>
+                            up((d) => {
+                              const ids = new Set(d.trainers[i].storeIds);
+                              if (e.target.checked) ids.add(st.id);
+                              else ids.delete(st.id);
+                              d.trainers[i].storeIds = [...ids];
+                            })
+                          }
+                        />
+                        {st.name || "（名前なし）"}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="field full menu-actions">
+                  <button
+                    className="link danger-text small"
+                    onClick={() => {
+                      if (confirm(`「${t.name}」を削除しますか？（保存するまで確定しません）`)) up((d) => void d.trainers.splice(i, 1));
+                    }}
+                  >
+                    このトレーナーを削除
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="card pad">
         <h2>休業日</h2>

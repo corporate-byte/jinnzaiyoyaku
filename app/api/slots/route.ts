@@ -5,6 +5,8 @@ import { computeSlots } from "@/lib/slots.ts";
 import { addDays } from "@/lib/time.ts";
 import { getAvailability, rangeFor } from "@/lib/availability.ts";
 import { notifyLine } from "@/lib/line.ts";
+import { IS_PERSONAL, SITE_LABEL } from "@/lib/supabase.ts";
+import { findStore, storeRules, trainerBusy, trainersFor, unionSlots } from "@/lib/personal.ts";
 
 export const dynamic = "force-dynamic";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,6 +23,14 @@ export async function GET(req: NextRequest) {
   }
   try {
     const [min, max] = rangeFor(from, to, s.timeZone);
+    if (IS_PERSONAL) {
+      // パーソナル：店舗の受付時間 × 担当トレーナーの誰かが空いている時間
+      const store = findStore(s, q.get("store") ?? "");
+      if (!store) return NextResponse.json({ error: "店舗を選んでください" }, { status: 400 });
+      const trainers = trainersFor(s, store.id);
+      const { busy } = await trainerBusy(trainers, min, max);
+      return NextResponse.json({ timeZone: s.timeZone, slots: unionSlots(ev, storeRules(s, store), trainers, busy, from, to) });
+    }
     const av = await getAvailability(s, min, max);
     return NextResponse.json({ timeZone: s.timeZone, slots: computeSlots(ev, rulesOf(s), av.busy, from, to, new Date(), av.windows) });
   } catch (e) {
@@ -28,7 +38,7 @@ export async function GET(req: NextRequest) {
     const g = globalThis as unknown as { __slotAlertAt?: number };
     if (/連携|invalid_grant|token/i.test(String((e as Error).message)) && Date.now() - (g.__slotAlertAt ?? 0) > 6 * 3600e3) {
       g.__slotAlertAt = Date.now();
-      await notifyLine(`⚠ 面談予約：予約ページで空き枠を取得できませんでした（Googleカレンダーの連携切れの可能性）。\n管理画面からつなぎ直してください：${(process.env.APP_URL || req.nextUrl.origin).replace(/\/+$/, "")}/admin`).catch(() => 0);
+      await notifyLine(`⚠ ${SITE_LABEL || "面談予約"}：予約ページで空き枠を取得できませんでした（Googleカレンダーの連携切れの可能性）。\n管理画面からつなぎ直してください：${(process.env.APP_URL || req.nextUrl.origin).replace(/\/+$/, "")}/admin`).catch(() => 0);
     }
     return NextResponse.json({ error: "ただいま予約枠を表示できません。時間をおいて再度お試しください。" }, { status: 502 });
   }

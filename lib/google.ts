@@ -14,7 +14,7 @@ export const MAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send", "openi
 export type GoogleKind = "calendar" | "mail";
 const ROW_ID: Record<GoogleKind, number> = { calendar: 1, mail: 2 };
 
-import { sb, supabaseEnabled } from "./supabase.ts";
+import { sb, supabaseEnabled, SITE_ID } from "./supabase.ts";
 
 // 連携の鍵（リフレッシュトークン）は Supabase の booking_google（カレンダー用は環境変数 GOOGLE_REFRESH_TOKEN でも可）
 const tokenCache: Partial<Record<GoogleKind, { v: string | null; email: string | null; at: number }>> = {};
@@ -127,6 +127,24 @@ export async function getBusy(calendars: string[], timeMin: Date, timeMax: Date,
   return out;
 }
 
+/** カレンダーごとの「予定あり」の時間。見られないカレンダーは空（エラーにしない） */
+export async function busyByCalendar(ids: string[], timeMin: Date, timeMax: Date): Promise<Record<string, Interval[]>> {
+  const out: Record<string, Interval[]> = {};
+  ids.forEach((id) => (out[id] = []));
+  if (!ids.length || (await isMock())) return out;
+  const res = await gfetch("/freeBusy", {
+    method: "POST",
+    body: JSON.stringify({ timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), items: ids.map((id) => ({ id })) }),
+  });
+  if (!res.ok) throw new Error(`freeBusy failed: ${res.status} ${await res.text()}`);
+  const j = await res.json();
+  for (const [id, cal] of Object.entries(j.calendars ?? {}) as [string, { busy?: { start: string; end: string }[]; errors?: unknown[] }][]) {
+    if (cal.errors?.length) continue;
+    out[id] = (cal.busy ?? []).map((b) => ({ start: new Date(b.start), end: new Date(b.end) }));
+  }
+  return out;
+}
+
 export type CalEvent = { summary: string; start: Date; end: Date; allDay: boolean; startDate?: string; endDate?: string; busy: boolean; mine: boolean };
 
 /** カレンダーの予定を（題名つきで）取得。mine = この予約アプリが作った予定 */
@@ -158,7 +176,7 @@ export async function listEvents(calendarId: string, timeMin: Date, timeMax: Dat
         startDate: e.start?.date,
         endDate: e.end?.date,
         busy: e.transparency !== "transparent",
-        mine: e.extendedProperties?.private?.bookingApp === "1",
+        mine: e.extendedProperties?.private?.bookingApp === "1" && (e.extendedProperties?.private?.site ?? "mendan") === SITE_ID,
       });
     }
     pageToken = j.nextPageToken ?? "";
@@ -226,7 +244,7 @@ export async function createEvent(input: {
     end: { dateTime: input.end.toISOString(), timeZone: input.timeZone },
     attendees: [input.attendee, ...(input.extraAttendees ?? [])].map((a) => ({ email: a.email, displayName: a.name })),
     reminders: { useDefault: true },
-    extendedProperties: { private: { bookingApp: "1", ...input.meta } },
+    extendedProperties: { private: { bookingApp: "1", site: SITE_ID, ...input.meta } },
   };
   if (input.location) body.location = input.location;
   if (input.googleMeet) {
@@ -255,6 +273,10 @@ export type Booking = {
   message: string;
   meetUrl?: string;
   htmlLink?: string;
+  storeId?: string;
+  storeName?: string;
+  trainerId?: string;
+  trainerName?: string;
 };
 
 /** このアプリ経由で入った予約の一覧（Googleカレンダーから取得） */
@@ -278,6 +300,7 @@ export async function listBookings(calendarId: string, timeMin: Date, timeMax: D
       singleEvents: "true",
       orderBy: "startTime",
       privateExtendedProperty: "bookingApp=1",
+      ...(SITE_ID === "mendan" ? {} : { privateExtendedProperty: `site=${SITE_ID}` }),
       maxResults: "250",
     });
     if (pageToken) q.set("pageToken", pageToken);

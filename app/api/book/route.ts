@@ -9,6 +9,9 @@ import { localDateStr } from "@/lib/time.ts";
 import { isSlotAvailable } from "@/lib/slots.ts";
 import { sign } from "@/lib/sign.ts";
 import { formatJa } from "@/lib/time.ts";
+import { IS_PERSONAL, SITE_LABEL } from "@/lib/supabase.ts";
+import { chooseTrainer, findStore, storeRules, trainerBusy, trainersFor } from "@/lib/personal.ts";
+import type { Store, Trainer } from "@/lib/settings.ts";
 
 export const dynamic = "force-dynamic";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,19 +37,34 @@ export async function POST(req: NextRequest) {
   try {
     const day = localDateStr(start, s.timeZone);
     const [min, max] = rangeFor(day, day, s.timeZone);
-    const av = await getAvailability(s, min, max);
-    if (!isSlotAvailable(ev, rulesOf(s), av.busy, start.toISOString(), new Date(), av.windows)) {
-      return NextResponse.json({ error: "この時間はすでに埋まっています。別の時間を選んでください。" }, { status: 409 });
+    let store: Store | undefined;
+    let trainer: Trainer | null = null;
+    if (IS_PERSONAL) {
+      // パーソナル：選ばれた店舗で、その時間に空いているトレーナーを自動で割り当て
+      store = findStore(s, String(b.store ?? ""));
+      if (!store) return NextResponse.json({ error: "店舗を選んでください" }, { status: 400 });
+      const trainers = trainersFor(s, store.id);
+      const { busy, booked } = await trainerBusy(trainers, min, max);
+      trainer = chooseTrainer(ev, storeRules(s, store), trainers, busy, booked, start.toISOString());
+      if (!trainer) return NextResponse.json({ error: "この時間はすでに埋まっています。別の時間を選んでください。" }, { status: 409 });
+    } else {
+      const av = await getAvailability(s, min, max);
+      if (!isSlotAvailable(ev, rulesOf(s), av.busy, start.toISOString(), new Date(), av.windows)) {
+        return NextResponse.json({ error: "この時間はすでに埋まっています。別の時間を選んでください。" }, { status: 409 });
+      }
     }
 
     const appUrl = (process.env.APP_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "");
-    const locationText =
-      ev.location.type === "zoom" ? ev.location.url : ev.location.type === "in_person" ? ev.location.address : undefined;
+    const locationText = store
+      ? [store.name, store.address].filter(Boolean).join(" ")
+      : ev.location.type === "zoom" ? ev.location.url : ev.location.type === "in_person" ? ev.location.address : undefined;
+    const staffName = trainer ? trainer.name : s.hostName;
     const eventId = newEventId();
     const cancelUrl = `${appUrl}/cancel/${eventId}?sig=${sign(eventId)}`;
     const lines = [
       `予約メニュー: ${ev.name}`,
-      s.hostName && `担当: ${s.hostName}`,
+      store && `店舗: ${store.name}`,
+      staffName && `担当: ${staffName}`,
       `お名前: ${name}`,
       `メール: ${email}`,
       company && `会社名: ${company}`,
@@ -57,28 +75,31 @@ export async function POST(req: NextRequest) {
     const created = await createEvent({
       id: eventId,
       calendarId: config.bookingCalendar,
-      summary: `${ev.name} - ${name}様`,
+      summary: store ? `${ev.name} - ${name}様（${store.name}・${trainer?.name}）` : `${ev.name} - ${name}様`,
       description: lines.join("\n"),
       start,
       end,
       timeZone: s.timeZone,
       attendee: { email, name },
-      extraAttendees: s.hostEmail && s.hostEmail.toLowerCase() !== email.toLowerCase() ? [{ email: s.hostEmail, name: s.hostName || "担当者" }] : [],
-      googleMeet: ev.location.type === "google_meet",
+      extraAttendees: trainer
+        ? trainer.email && trainer.email.toLowerCase() !== email.toLowerCase() ? [{ email: trainer.email, name: trainer.name }] : []
+        : s.hostEmail && s.hostEmail.toLowerCase() !== email.toLowerCase() ? [{ email: s.hostEmail, name: s.hostName || "担当者" }] : [],
+      googleMeet: !store && ev.location.type === "google_meet", // 店舗での予約（パーソナル）はMeetを作らない
       location: locationText,
       // 拡張プロパティは1値1024バイトまで
-      meta: { slug: ev.slug, menu: ev.name, name, email, company, message: message.slice(0, 300) },
+      meta: { slug: ev.slug, menu: ev.name, name, email, company, message: message.slice(0, 300), ...(store ? { store: store.name } : {}), ...(trainer ? { trainer: trainer.name } : {}) },
     });
 
     // 予約記録を Supabase に保存（失敗しても予約自体は成立しているので続行）
     await recordBooking({
       id: created.id, slug: ev.slug, menu: ev.name, start, end, name, email, company, message, meetUrl: created.meetUrl,
+      storeId: store?.id, storeName: store?.name, trainerId: trainer?.id, trainerName: trainer?.name,
     }).catch((e) => console.error("recordBooking failed", e));
 
     // 社内へLINE通知（失敗しても予約は成立）
     const when = `${formatJa(start, s.timeZone, { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
     await notifyLine(
-      [`🔔 新しい面談予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, `メール: ${email}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, `管理画面: ${appUrl}/admin`]
+      [`🔔 ${SITE_LABEL}新しい${IS_PERSONAL ? "" : "面談"}予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, store && `店舗: ${store.name}`, trainer && `担当トレーナー: ${trainer.name}`, `メール: ${email}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, `管理画面: ${appUrl}/admin`]
         .filter(Boolean)
         .join("\n"),
     ).catch((e) => console.error("notifyLine failed", e));
@@ -91,6 +112,8 @@ export async function POST(req: NextRequest) {
       label: formatJa(start, s.timeZone, { year: "numeric", month: "long", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }),
       meetUrl: created.meetUrl ?? null,
       locationText: locationText ?? null,
+      storeName: store?.name ?? null,
+      staffName: staffName || null,
       cancelUrl,
     });
   } catch (e) {

@@ -75,6 +75,17 @@ http://localhost:3000 を開く。予約はメモリ上に保存されます。
 - 管理画面の「明日の分を今すぐ送る」で手動送信も可能。送った記録は `bookings.reminder_sent_at`（二重送信しない）
 - 設定画面でオン・オフ可
 
+## パーソナル予約（同じコードで2つ目のサイト）
+
+Vercel で同じリポジトリをもう1つのプロジェクトとして公開し、環境変数 `DB_PREFIX=personal_` を付けると、パーソナル予約のサイトになります。
+
+- データは Supabase の `personal_booking_settings` / `personal_booking_event_types` / `personal_bookings`（面談予約とは別）
+- 管理画面の設定で **店舗**（名前・住所・曜日ごとの受付時間）と **トレーナー**（名前・Googleカレンダーのメール・担当店舗）を登録
+- お客様は予約ページで店舗を選び → 日時を選ぶ。担当店舗のトレーナーの誰かが空いていれば枠が出て、予約時に空いている人（その日の予約が少ない人から）に自動で割り当て
+- トレーナーのGoogleカレンダーは、連携アカウントに「予定の表示（時間枠のみ）」以上で共有するとかぶりを避けられる（共有なしでも、このサイトの予約どうしは重ならない）
+- Google連携・リマインドの送信元・LINE通知先は面談予約と共通（LINEには「【パーソナル】」が付く）。連携のつなぎ直しは面談予約の管理画面で行う
+- 環境変数：`DB_PREFIX` `SUPABASE_URL` `SUPABASE_SERVICE_ROLE_KEY` `ADMIN_PASSWORD` `ADMIN_SECRET` `APP_URL` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `CRON_SECRET` `LINE_CHANNEL_ACCESS_TOKEN`
+
 ## 4. 公開（例: Vercel）
 
 GitHubにpushして [Vercel](https://vercel.com) でインポート → Environment Variables に `.env.local` と同じ値（`MOCK_GOOGLE` 以外）を設定 → デプロイ。

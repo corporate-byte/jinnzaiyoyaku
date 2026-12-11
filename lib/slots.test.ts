@@ -79,3 +79,25 @@ test("終日の伏見はその曜日の受付時間、題名は部分一致、�
   assert.equal(r["2026-11-30"].length, 5); // 月曜 10:00-12:00 の設定で 60分×15分刻み
   assert.deepEqual(r["2026-12-03"], []);
 });
+
+// ---- パーソナル：トレーナー複数・自動割り当て ----
+import { chooseTrainer, unionSlots } from "./personal.ts";
+
+test("誰か1人でも空いていれば枠が出て、空いている人に割り当てる（その日の予約が少ない人を優先）", () => {
+  const menu = { ...ev, bufferBeforeMinutes: 0, active: true };
+  const r2 = { timeZone: "Asia/Tokyo", weeklyHours: { ...rules.weeklyHours, 1: [{ start: "10:00", end: "12:00" }] } as any, blockedDates: [] };
+  const tA = { id: "a", name: "A", email: "", storeIds: ["s1"], active: true };
+  const tB = { id: "b", name: "B", email: "", storeIds: ["s1"], active: true };
+  const busy = { a: [{ start: jst("2026-11-30T10:00"), end: jst("2026-11-30T11:00") }], b: [{ start: jst("2026-11-30T11:00"), end: jst("2026-11-30T12:00") }] };
+  const slots = unionSlots(menu, r2, [tA, tB], busy, "2026-11-30", "2026-11-30", now)["2026-11-30"];
+  // A は 11:00 のみ、B は 10:00 のみ → 合わせて 10:00 と 11:00（10:15〜10:45 は2人とも埋まり）
+  assert.deepEqual(slots, [jst("2026-11-30T10:00").toISOString(), jst("2026-11-30T11:00").toISOString()]);
+  assert.equal(chooseTrainer(menu, r2, [tA, tB], busy, [], jst("2026-11-30T10:00").toISOString(), now)?.id, "b");
+  assert.equal(chooseTrainer(menu, r2, [tA, tB], busy, [], jst("2026-11-30T11:00").toISOString(), now)?.id, "a");
+  assert.equal(chooseTrainer(menu, r2, [tA, tB], busy, [], jst("2026-11-30T10:30").toISOString(), now), null);
+  // 2人とも空いている時間は、その日の予約が少ない人
+  const free = { a: [], b: [] };
+  const booked = [{ trainerId: "a", start: jst("2026-11-30T15:00"), end: jst("2026-11-30T16:00") }];
+  assert.equal(chooseTrainer(menu, r2, [tA, tB], free, booked, jst("2026-11-30T10:00").toISOString(), now)?.id, "b");
+  assert.equal(chooseTrainer(menu, r2, [tA, tB], free, [], jst("2026-11-30T10:00").toISOString(), now)?.id, "a");
+});

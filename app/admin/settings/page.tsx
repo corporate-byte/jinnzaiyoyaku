@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin.ts";
 import { getSettings } from "@/lib/settings.ts";
-import { supabaseEnabled } from "@/lib/supabase.ts";
+import { supabaseEnabled, IS_PERSONAL } from "@/lib/supabase.ts";
 import SettingsEditor from "@/components/SettingsEditor";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
       {!supabaseEnabled() && (
         <div className="status warn">⚠ データベース（Supabase）未接続のため、変更はサーバーを再起動すると元に戻ります。</div>
       )}
-      <SettingsEditor initial={s} />
+      <SettingsEditor initial={s} personal={IS_PERSONAL} />
     </main>
   );
 }

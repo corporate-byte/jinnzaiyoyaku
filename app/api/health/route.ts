@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { rpc, supabaseEnabled } from "@/lib/supabase.ts";
+import { rpc, supabaseEnabled, T, SITE_ID } from "@/lib/supabase.ts";
 import { isMock } from "@/lib/google.ts";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +22,11 @@ export async function GET() {
   let supabase = "未設定";
   if (supabaseEnabled()) {
     try {
-      const s = await rpc<{ teamName?: string } | null>("booking_get_settings");
+      const s = await rpc<{ teamName?: string } | null>(T("booking_get_settings"));
       supabase = s?.teamName ? "接続OK" : "接続できたが設定が空";
     } catch (e) {
       supabase = "接続エラー: " + String((e as Error).message).replace(/sb_secret_\S+|eyJ\S+/g, "***").slice(0, 200);
     }
   }
-  return NextResponse.json({ supabase, google: (await isMock()) ? "デモモード" : "Google連携", env }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ site: SITE_ID, supabase, google: (await isMock()) ? "デモモード" : "Google連携", env }, { headers: { "Cache-Control": "no-store" } });
 }

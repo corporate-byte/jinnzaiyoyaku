@@ -8,9 +8,11 @@ type Props = {
   durationMinutes: number;
   windowDays: number;
   fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden" };
+  /** 店舗を選ぶ予約（パーソナル）のときだけ渡す */
+  stores?: { id: string; name: string; address: string }[];
 };
 
-type Done = { label: string; meetUrl: string | null; locationText: string | null; cancelUrl: string };
+type Done = { label: string; meetUrl: string | null; locationText: string | null; storeName?: string | null; staffName?: string | null; cancelUrl: string };
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -29,7 +31,9 @@ function dateLabel(day: string) {
   return `${m}月${d}日(${WEEK[w]})`;
 }
 
-export default function BookingWidget({ slug, color, timeZone, durationMinutes, windowDays, fields }: Props) {
+export default function BookingWidget({ slug, color, timeZone, durationMinutes, windowDays, fields, stores }: Props) {
+  const [store, setStore] = useState<string | null>(stores && stores.length === 1 ? stores[0].id : null);
+  const storeObj = stores?.find((x) => x.id === store);
   const today = useMemo(() => todayIn(timeZone), [timeZone]);
   const [ty, tm] = today.split("-").map(Number);
   const lastDay = useMemo(() => {
@@ -56,13 +60,14 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
   const canNext = lastOfMonth < lastDay;
 
   useEffect(() => {
+    if (stores && !store) return; // 店舗を選ぶまで読み込まない
     const from = firstOfMonth < today ? today : firstOfMonth;
     const to = lastOfMonth > lastDay ? lastDay : lastOfMonth;
     if (from > to) return;
     let alive = true;
     setLoading(true);
     setLoadError("");
-    fetch(`/api/slots?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}`)
+    fetch(`/api/slots?slug=${encodeURIComponent(slug)}&from=${from}&to=${to}${store ? `&store=${encodeURIComponent(store)}` : ""}`)
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "error");
@@ -79,7 +84,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
     return () => {
       alive = false;
     };
-  }, [slug, firstOfMonth, lastOfMonth, today, lastDay, reload]);
+  }, [slug, firstOfMonth, lastOfMonth, today, lastDay, reload, store, stores]);
 
   // カレンダーのマス目
   const cells: (string | null)[] = [];
@@ -97,7 +102,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
       const r = await fetch("/api/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, start, ...form }),
+        body: JSON.stringify({ slug, start, store, ...form }),
       });
       const j = await r.json();
       if (!r.ok) {
@@ -132,6 +137,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
             </p>
           )}
           {done.locationText && <p>場所: {done.locationText}</p>}
+          {done.staffName && <p>担当: {done.staffName}</p>}
           <p className="muted">
             {form.email} 宛にGoogleカレンダーの招待メールをお送りしました。
           </p>
@@ -150,6 +156,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
         <button className="link" onClick={() => setStep("pick")}>← 日時を選び直す</button>
         <div className="chosen">
           📅 {dateLabel(day!)} {timeLabel(start, timeZone)}〜（{durationMinutes}分）
+          {storeObj && <> ／ 📍 {storeObj.name}</>}
         </div>
         <form onSubmit={submit} className="form">
           <label>
@@ -179,9 +186,41 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
     );
   }
 
+  // 店舗を選ぶ（パーソナル）
+  if (stores && !store) {
+    return (
+      <section className="panel" style={style}>
+        <h3>店舗を選んでください</h3>
+        {stores.length === 0 && <p className="muted">現在ご予約いただける店舗がありません。</p>}
+        <div className="store-list">
+          {stores.map((st) => (
+            <button
+              key={st.id}
+              className="store-btn"
+              onClick={() => {
+                setStore(st.id);
+                setSlots({});
+                setDay(null);
+              }}
+            >
+              <b>{st.name}</b>
+              {st.address && <span className="muted small">{st.address}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   const daySlots = day ? slots[day] ?? [] : [];
   return (
     <section className="panel pick" style={style}>
+      {stores && stores.length > 1 && storeObj && (
+        <div className="store-chosen">
+          📍 <b>{storeObj.name}</b>
+          <button className="link small" onClick={() => setStore(null)}>店舗を変える</button>
+        </div>
+      )}
       <div className="cal">
         <div className="cal-head">
           <button aria-label="前の月" disabled={!canPrev} onClick={() => setMonth(({ y, m }) => (m === 0 ? { y: y - 1, m: 11 } : { y, m: m - 1 }))}>‹</button>

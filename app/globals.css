@@ -179,3 +179,11 @@ h3 { font-size: 1rem; margin: 0 0 12px; }
 .legal p { margin: 0 0 8px; font-size: 0.95rem; }
 
 .status.line { background: #eef8ee; color: #1d6b2f; font-weight: 500; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+
+/* 店舗を選ぶ（パーソナル） */
+.store-list { display: grid; gap: 10px; max-width: 520px; }
+.store-btn { display: grid; gap: 2px; text-align: left; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 10px; background: #fff; color: var(--text); }
+.store-btn:hover { background: color-mix(in srgb, var(--accent) 8%, white); }
+.store-btn b { color: var(--accent); }
+.pick .store-chosen { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+.pick .store-chosen .link { margin: 0; }

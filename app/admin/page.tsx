@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { config as calendars } from "@/config/booking.config.ts";
 import { getSettings } from "@/lib/settings.ts";
 import { listBookingsDb } from "@/lib/bookingsDb.ts";
-import { supabaseEnabled } from "@/lib/supabase.ts";
+import { supabaseEnabled, IS_PERSONAL } from "@/lib/supabase.ts";
 import { isAdmin } from "@/lib/admin.ts";
 import { connectionStatus, listBookings, mailAccount, type Booking } from "@/lib/google.ts";
 import { addDays, formatJa, localDateStr, zonedToUtc } from "@/lib/time.ts";
@@ -75,10 +75,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <div className={`status ${status.ok ? (status.mode === "mock" ? "warn" : "good") : "bad"}`}>
         {status.ok ? (status.mode === "mock" ? "⚠ " : "● ") : "✕ "}
         {status.detail}
-        {(status.mode === "mock" || !status.ok) && (
+        {IS_PERSONAL && (
+          <span className="small" style={{ marginLeft: 12 }}>（Google連携・リマインドの送信元は、面談予約の管理画面でつなぎます）</span>
+        )}
+        {!IS_PERSONAL && (status.mode === "mock" || !status.ok) && (
           <a className="btn sm" style={{ marginLeft: 12 }} href="/api/auth/google">Googleカレンダーと連携する</a>
         )}
-        {status.mode === "google" && status.ok && (
+        {!IS_PERSONAL && status.mode === "google" && status.ok && (
           <a className="small" style={{ marginLeft: 12 }} href="/api/auth/google">別のアカウントで連携し直す</a>
         )}
       </div>
@@ -100,7 +103,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <>
             <span style={{ marginLeft: 12 }}>
               送信元：{mailFrom ?? "未連携"}{" "}
-              <a className={mailFrom ? "small" : "btn sm"} href="/api/auth/google?for=mail">{mailFrom ? "変更" : "送信元のGmailを連携"}</a>
+              {!IS_PERSONAL && <a className={mailFrom ? "small" : "btn sm"} href="/api/auth/google?for=mail">{mailFrom ? "変更" : "送信元のGmailを連携"}</a>}
             </span>
             {mailFrom && <span style={{ marginLeft: 12 }}><ReminderButton /></span>}
           </>
@@ -133,7 +136,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <div className="b-time">{t(b.start)}<span className="muted">〜{t(b.end)}</span></div>
                 <div className="b-main">
                   <div><strong>{b.name || "（名前なし）"}</strong> 様{b.company && <span className="muted">｜{b.company}</span>}</div>
-                  <div className="small muted">{b.menu}</div>
+                  <div className="small muted">{b.menu}{b.storeName && <>｜📍 {b.storeName}</>}{b.trainerName && <>｜👤 {b.trainerName}</>}</div>
                   <div className="small"><a href={`mailto:${b.email}`}>{b.email}</a></div>
                   {b.message && <div className="small b-msg">{b.message}</div>}
                 </div>
@@ -150,6 +153,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
 
       <section className="card pad">
         <h2>現在の設定</h2>
+        {IS_PERSONAL ? (
+          <>
+            <h3>店舗と受付時間</h3>
+            {config.stores.length === 0 && <p className="muted">まだ店舗がありません（「設定を変更」から追加）</p>}
+            {config.stores.map((st) => (
+              <div key={st.id} className="menu-cfg">
+                <strong>{st.name}{!st.active && <span className="muted small">（予約ページに出していません）</span>}</strong>
+                <div className="small muted">
+                  {[1, 2, 3, 4, 5, 6, 0].map((w) => `${WEEK[w]} ${(st.weeklyHours[w as 0] ?? []).map((h) => `${h.start}〜${h.end}`).join("、") || "休み"}`).join("／")}
+                </div>
+                <div className="small">担当：{config.trainers.filter((t) => t.active && t.storeIds.includes(st.id)).map((t) => t.name).join("、") || <span className="err">トレーナーがいません（予約枠が出ません）</span>}</div>
+              </div>
+            ))}
+            {config.blockedDates.length > 0 && <p className="small">休業日: {config.blockedDates.join("、")}</p>}
+          </>
+        ) : (
+        <>
         <h3>担当者</h3>
         <p>{config.hostName || <span className="muted">未設定</span>}{config.hostEmail && <span className="muted">（{config.hostEmail}）</span>}</p>
         <h3>受付時間</h3>
@@ -165,6 +185,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           })}
         </ul>
         {config.blockedDates.length > 0 && <p className="small">休業日: {config.blockedDates.join("、")}</p>}
+        </>
+        )}
         <h3>予約メニュー</h3>
         <div className="menus">
           {config.eventTypes.map((e) => (

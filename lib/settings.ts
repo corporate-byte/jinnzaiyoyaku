@@ -1,10 +1,14 @@
 // 予約の設定（受付時間・メニューなど）。Supabase があればそこから、なければ config/booking.config.ts の値（メモリ上で編集可）。
 import { config as defaults, type EventType, type Weekday } from "../config/booking.config.ts";
 import type { SlotRules } from "./slots.ts";
-import { rpc, supabaseEnabled } from "./supabase.ts";
+import { rpc, supabaseEnabled, T } from "./supabase.ts";
 
 export type Menu = EventType & { active: boolean };
 export type Hours = Record<Weekday, { start: string; end: string }[]>;
+/** 店舗（パーソナル予約）。受付時間は店舗ごと */
+export type Store = { id: string; name: string; address: string; weeklyHours: Hours; active: boolean };
+/** トレーナー（パーソナル予約）。担当店舗の枠に自動で割り当てる */
+export type Trainer = { id: string; name: string; email: string; storeIds: string[]; active: boolean };
 export type Settings = {
   teamName: string;
   hostName: string;
@@ -16,6 +20,8 @@ export type Settings = {
   weeklyHours: Hours;
   blockedDates: string[];
   eventTypes: Menu[];
+  stores: Store[];
+  trainers: Trainer[];
 };
 
 const g = globalThis as unknown as { __settings?: Settings; __settingsCache?: { at: number; v: Settings } };
@@ -32,6 +38,8 @@ function fromDefaults(): Settings {
     weeklyHours: structuredClone(defaults.weeklyHours),
     blockedDates: [...defaults.blockedDates],
     eventTypes: defaults.eventTypes.map((e) => ({ ...structuredClone(e), active: true })),
+    stores: [],
+    trainers: [],
   };
 }
 
@@ -39,8 +47,8 @@ export async function getSettings(): Promise<Settings> {
   if (!supabaseEnabled()) return (g.__settings ??= fromDefaults());
   const c = g.__settingsCache;
   if (c && Date.now() - c.at < 5000) return c.v; // 同じリクエスト内の多重読み込みを避ける短いキャッシュ
-  const v = await rpc<Settings | null>("booking_get_settings");
-  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false } : fromDefaults();
+  const v = await rpc<Settings | null>(T("booking_get_settings"));
+  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false, stores: Array.isArray(v.stores) ? v.stores : [], trainers: Array.isArray(v.trainers) ? v.trainers : [] } : fromDefaults();
   g.__settingsCache = { at: Date.now(), v: s };
   return s;
 }
@@ -50,7 +58,7 @@ export async function saveSettings(s: Settings): Promise<void> {
     g.__settings = s;
     return;
   }
-  await rpc("booking_save_settings", { payload: s });
+  await rpc(T("booking_save_settings"), { payload: s });
   g.__settingsCache = undefined;
 }
 
@@ -139,6 +147,42 @@ export function validateSettings(input: unknown): Settings {
   });
   const hostEmail = String(x.hostEmail ?? "").trim();
   if (hostEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail)) throw new Error("担当者のメールアドレスが正しくありません");
+  // 店舗・トレーナー（パーソナル予約）
+  const validHours = (raw: unknown, label: string): Hours => {
+    const out = {} as Hours;
+    const wh = (raw ?? {}) as Record<string, unknown>;
+    for (let d = 0; d < 7; d++) {
+      const list = Array.isArray(wh[d]) ? (wh[d] as { start: string; end: string }[]) : [];
+      const ranges = list.map((r) => {
+        if (!HHMM.test(r?.start) || !HHMM.test(r?.end) || r.start >= r.end) throw new Error(`${label}の受付時間（${"日月火水木金土"[d]}曜日）が正しくありません`);
+        return { start: r.start, end: r.end };
+      }).sort((a, b) => a.start.localeCompare(b.start));
+      for (let k = 1; k < ranges.length; k++) if (ranges[k].start < ranges[k - 1].end) throw new Error(`${label}の受付時間（${"日月火水木金土"[d]}曜日）が重なっています`);
+      out[d as Weekday] = ranges;
+    }
+    return out;
+  };
+  const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  const storeIds = new Set<string>();
+  const stores: Store[] = (Array.isArray(x.stores) ? x.stores : []).slice(0, 30).map((raw: Record<string, unknown>, k: number) => {
+    const id = String(raw.id ?? "").trim() || `store-${k + 1}`;
+    if (!ID.test(id) || storeIds.has(id)) throw new Error(`店舗${k + 1}のIDが正しくありません`);
+    storeIds.add(id);
+    const name = str(raw.name, 50, `店舗${k + 1}の名前`);
+    return { id, name, address: str(raw.address, 200, `${name}の住所`, false), weeklyHours: validHours(raw.weeklyHours, name), active: raw.active !== false };
+  });
+  const trainerIds = new Set<string>();
+  const trainers: Trainer[] = (Array.isArray(x.trainers) ? x.trainers : []).slice(0, 50).map((raw: Record<string, unknown>, k: number) => {
+    const id = String(raw.id ?? "").trim() || `t-${k + 1}`;
+    if (!ID.test(id) || trainerIds.has(id)) throw new Error(`トレーナー${k + 1}のIDが正しくありません`);
+    trainerIds.add(id);
+    const name = str(raw.name, 50, `トレーナー${k + 1}の名前`);
+    const email = String(raw.email ?? "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`${name}のメールアドレスが正しくありません`);
+    const sids = (Array.isArray(raw.storeIds) ? raw.storeIds : []).map(String).filter((v: string) => storeIds.has(v));
+    return { id, name, email, storeIds: [...new Set(sids)], active: raw.active !== false };
+  });
+
   return {
     teamName: str(x.teamName, 100, "チーム名"),
     hostName: str(x.hostName, 50, "担当者名", false),
@@ -150,5 +194,7 @@ export function validateSettings(input: unknown): Settings {
     weeklyHours,
     blockedDates,
     eventTypes,
+    stores,
+    trainers,
   };
 }
