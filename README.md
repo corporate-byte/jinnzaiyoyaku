@@ -63,7 +63,7 @@ http://localhost:3000 を開く。予約はメモリ上に保存されます。
 1. LINE公式アカウントを作成し、Messaging API を有効化
 2. Webhook URL：`{APP_URL}/api/line/webhook`（「Webhookの利用」をオン）
 3. Vercel に `LINE_CHANNEL_SECRET` と `LINE_CHANNEL_ACCESS_TOKEN` を設定して Redeploy
-4. 公式アカウントを通知したいLINEグループに招待（自動で通知先に登録）。止めるときはグループで「解除」と送る
+4. 公式アカウントを通知したいLINEグループに招待し、グループで「面談登録」（面談予約の通知）または「パーソナル登録」（パーソナル予約の通知）と送る。止めるときは「面談解除」「パーソナル解除」
 5. 管理画面の「LINEにテスト通知」で確認
 
 ## 前日リマインド

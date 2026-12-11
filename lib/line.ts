@@ -1,6 +1,9 @@
 // LINE通知（LINE公式アカウントの Messaging API）
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { sb, supabaseEnabled } from "./supabase.ts";
+import { sb, supabaseEnabled, SITE_ID } from "./supabase.ts";
+
+/** 通知の種類（どの予約サイトの通知を受けるか） */
+export type LineSite = "mendan" | "personal";
 
 const API = "https://api.line.me/v2/bot";
 
@@ -30,20 +33,22 @@ export async function lineReply(replyToken: string, text: string): Promise<void>
   await lineApi("/message/reply", { replyToken, messages: [{ type: "text", text }] });
 }
 
-export async function addTarget(id: string, kind: "group" | "room" | "user"): Promise<void> {
-  await sb("/booking_line_targets?on_conflict=id", {
+export async function addTarget(id: string, kind: "group" | "room" | "user", site: LineSite): Promise<void> {
+  await sb("/booking_line_targets?on_conflict=id,site", {
     method: "POST",
     prefer: "resolution=ignore-duplicates,return=minimal",
-    body: JSON.stringify({ id, kind }),
+    body: JSON.stringify({ id, kind, site }),
   });
 }
 
-export async function removeTarget(id: string): Promise<void> {
-  await sb(`/booking_line_targets?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", prefer: "return=minimal" });
+/** site を省くと、そのグループの登録を全部外す */
+export async function removeTarget(id: string, site?: LineSite): Promise<void> {
+  await sb(`/booking_line_targets?id=eq.${encodeURIComponent(id)}${site ? `&site=eq.${site}` : ""}`, { method: "DELETE", prefer: "return=minimal" });
 }
 
+/** このサイト（面談予約 / パーソナル予約）の通知先 */
 export async function listTargets(): Promise<{ id: string; kind: string }[]> {
-  return (await (await sb("/booking_line_targets?select=id,kind&order=created_at")).json()) as { id: string; kind: string }[];
+  return (await (await sb(`/booking_line_targets?select=id,kind&site=eq.${SITE_ID}&order=created_at`)).json()) as { id: string; kind: string }[];
 }
 
 /** 登録されている全員に送る。送れた数を返す（失敗しても予約処理は止めない） */

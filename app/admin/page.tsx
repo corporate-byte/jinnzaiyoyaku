@@ -89,7 +89,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <div className="status line">
         {lineEnabled() ? (
           <>
-            LINE通知：{lineTargets === null ? "確認できません" : lineTargets ? `${lineTargets}か所に送ります` : "送り先なし（LINEグループに公式アカウントを招待してください）"}
+            LINE通知：{lineTargets === null ? "確認できません" : lineTargets ? `${lineTargets}か所に送ります` : `送り先なし（公式アカウントをLINEグループに招待し、グループで「${IS_PERSONAL ? "パーソナル登録" : "面談登録"}」と送ってください）`}
             <span style={{ marginLeft: 12 }}><LineTestButton /></span>
           </>
         ) : (

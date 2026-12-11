@@ -18,15 +18,28 @@ export async function POST(req: NextRequest) {
     if (!src) continue;
     const id = idOf(src);
     try {
-      const text = ev.message?.type === "text" ? (ev.message.text ?? "").trim() : "";
-      if (ev.type === "join" || ev.type === "follow" || text === "登録" || text === "通知登録") {
-        await addTarget(id, src.type);
-        if (ev.replyToken) await lineReply(ev.replyToken, "✅ 面談予約の通知先に登録しました。\n予約・キャンセルがあるとここにお知らせします。\n（やめるときは「解除」と送ってください）");
+      const text = ev.message?.type === "text" ? (ev.message.text ?? "").replace(/\s/g, "") : "";
+      const reply = (t: string) => (ev.replyToken ? lineReply(ev.replyToken, t) : Promise.resolve());
+      const HELP =
+        "このグループで受け取る通知を送ってください。\n・面談予約の通知 →「面談登録」\n・パーソナル予約の通知 →「パーソナル登録」\n（やめるときは「面談解除」「パーソナル解除」）";
+      if (ev.type === "join" || ev.type === "follow") {
+        await reply(`招待ありがとうございます。\n${HELP}`);
       } else if (ev.type === "leave" || ev.type === "unfollow") {
         await removeTarget(id);
-      } else if (text === "解除" || text === "通知解除") {
-        await removeTarget(id);
-        if (ev.replyToken) await lineReply(ev.replyToken, "面談予約の通知を止めました。（また受け取るときは「登録」と送ってください）");
+      } else if (text === "面談登録" || text === "登録" || text === "通知登録") {
+        await addTarget(id, src.type, "mendan");
+        await reply("✅ 面談予約の通知先に登録しました。\n予約・キャンセルがあるとここにお知らせします。（やめるときは「面談解除」）");
+      } else if (text === "パーソナル登録") {
+        await addTarget(id, src.type, "personal");
+        await reply("✅ パーソナル予約の通知先に登録しました。\n予約・キャンセルがあるとここにお知らせします。（やめるときは「パーソナル解除」）");
+      } else if (text === "面談解除" || text === "解除" || text === "通知解除") {
+        await removeTarget(id, "mendan");
+        await reply("面談予約の通知を止めました。（また受け取るときは「面談登録」）");
+      } else if (text === "パーソナル解除") {
+        await removeTarget(id, "personal");
+        await reply("パーソナル予約の通知を止めました。（また受け取るときは「パーソナル登録」）");
+      } else if (text === "通知の使い方" || text === "ヘルプ") {
+        await reply(HELP);
       }
     } catch (e) {
       console.error("LINE webhook error", e);
