@@ -19,6 +19,10 @@ export async function POST(req: NextRequest) {
     const id = idOf(src);
     try {
       const text = ev.message?.type === "text" ? (ev.message.text ?? "").replace(/\s/g, "") : "";
+      const personal = /パーソナル/.test(text);
+      const mendan = /面談/.test(text);
+      const isOff = /(解除|停止|止め|やめ|オフ)/.test(text);
+      const isOn = !isOff && /(登録|通知|受け取|オン)/.test(text);
       const reply = (t: string) => (ev.replyToken ? lineReply(ev.replyToken, t) : Promise.resolve());
       const HELP =
         "このグループで受け取る通知を送ってください。\n・面談予約の通知 →「面談登録」\n・パーソナル予約の通知 →「パーソナル登録」\n（やめるときは「面談解除」「パーソナル解除」）";
@@ -26,16 +30,16 @@ export async function POST(req: NextRequest) {
         await reply(`招待ありがとうございます。\n${HELP}`);
       } else if (ev.type === "leave" || ev.type === "unfollow") {
         await removeTarget(id);
-      } else if (text === "面談登録" || text === "登録" || text === "通知登録") {
+      } else if ((mendan && isOn) || text === "登録" || text === "通知登録") {
         await addTarget(id, src.type, "mendan");
         await reply("✅ 面談予約の通知先に登録しました。\n予約・キャンセルがあるとここにお知らせします。（やめるときは「面談解除」）");
-      } else if (text === "パーソナル登録") {
+      } else if (personal && isOn) {
         await addTarget(id, src.type, "personal");
         await reply("✅ パーソナル予約の通知先に登録しました。\n予約・キャンセルがあるとここにお知らせします。（やめるときは「パーソナル解除」）");
-      } else if (text === "面談解除" || text === "解除" || text === "通知解除") {
+      } else if ((mendan && isOff) || text === "解除" || text === "通知解除") {
         await removeTarget(id, "mendan");
         await reply("面談予約の通知を止めました。（また受け取るときは「面談登録」）");
-      } else if (text === "パーソナル解除") {
+      } else if (personal && isOff) {
         await removeTarget(id, "personal");
         await reply("パーソナル予約の通知を止めました。（また受け取るときは「パーソナル登録」）");
       } else if (text === "通知の使い方" || text === "ヘルプ") {
