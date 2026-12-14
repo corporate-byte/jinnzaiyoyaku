@@ -37,3 +37,8 @@ export const IS_PERSONAL = SITE_ID === "personal";
 export const SITE_LABEL = process.env.SITE_LABEL ?? (IS_PERSONAL ? "【パーソナル】" : "");
 /** このサイト用の表名・関数名 */
 export const T = (name: "bookings" | "booking_get_settings" | "booking_save_settings") => `${DB_PREFIX}${name}`;
+
+/** Google連携のつなぎ直しをするサイト（面談予約）。LINEのお知らせに載せるリンクに使う */
+export const MAIN_SITE_URL = (process.env.MAIN_SITE_URL ?? "https://jinnzaiyoyaku.vercel.app").replace(/\/+$/, "");
+export const RECONNECT_CALENDAR_URL = `${MAIN_SITE_URL}/api/auth/google`;
+export const RECONNECT_MAIL_URL = `${MAIN_SITE_URL}/api/auth/google?for=mail`;

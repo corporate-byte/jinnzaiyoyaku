@@ -10,7 +10,8 @@ export async function GET(req: NextRequest) {
   const s = req.nextUrl.searchParams.get("secret") ?? "";
   const bySecret = !!process.env.ADMIN_SECRET && safeEqual(s, process.env.ADMIN_SECRET);
   if (!bySecret && !(await isAdmin())) {
-    return new NextResponse("Forbidden", { status: 403 });
+    const back = `/api/auth/google${req.nextUrl.search}`;
+    return NextResponse.redirect(new URL(`/admin/login?next=${encodeURIComponent(back)}`, req.url));
   }
   if (!process.env.GOOGLE_CLIENT_ID) return new NextResponse("Vercel の環境変数 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / APP_URL を設定して Redeploy してください", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const appUrl = (process.env.APP_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "");

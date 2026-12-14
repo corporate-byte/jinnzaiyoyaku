@@ -10,7 +10,7 @@ import { localDateStr } from "@/lib/time.ts";
 import { isSlotAvailable } from "@/lib/slots.ts";
 import { sign } from "@/lib/sign.ts";
 import { formatJa } from "@/lib/time.ts";
-import { IS_PERSONAL, SITE_LABEL } from "@/lib/supabase.ts";
+import { IS_PERSONAL, SITE_LABEL, RECONNECT_MAIL_URL } from "@/lib/supabase.ts";
 import { chooseTrainer, findStore, storeRules, trainerBusy, trainersFor } from "@/lib/personal.ts";
 import type { Store, Trainer } from "@/lib/settings.ts";
 
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
         mailSent = true;
       } catch (e) {
         console.error("booking mail failed", e);
-        await notifyLine(`⚠ ${SITE_LABEL}予約時のメール（振込先の案内）を送れませんでした\n${name} 様 ${when}\n${String((e as Error).message).slice(0, 150)}`).catch(() => 0);
+        await notifyLine(`⚠ ${SITE_LABEL}予約時のメール（振込先の案内）を送れませんでした\n${name} 様 ${when}（${email}）\n${String((e as Error).message).slice(0, 150)}${/連携|invalid_grant|許可/.test(String((e as Error).message)) ? `\n↓ここを開いて送信元のGmailを選んで許可すれば直ります\n${RECONNECT_MAIL_URL}\n（このお客様には手動で振込先をご連絡ください）` : ""}`).catch(() => 0);
       }
     }
 

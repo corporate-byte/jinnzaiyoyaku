@@ -5,7 +5,7 @@ import { computeSlots } from "@/lib/slots.ts";
 import { addDays } from "@/lib/time.ts";
 import { getAvailability, rangeFor } from "@/lib/availability.ts";
 import { notifyLine } from "@/lib/line.ts";
-import { IS_PERSONAL, SITE_LABEL } from "@/lib/supabase.ts";
+import { IS_PERSONAL, SITE_LABEL, RECONNECT_CALENDAR_URL } from "@/lib/supabase.ts";
 import { findStore, storeRules, trainerBusy, trainersFor, unionSlots } from "@/lib/personal.ts";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const g = globalThis as unknown as { __slotAlertAt?: number };
     if (/連携|invalid_grant|token/i.test(String((e as Error).message)) && Date.now() - (g.__slotAlertAt ?? 0) > 6 * 3600e3) {
       g.__slotAlertAt = Date.now();
-      await notifyLine(`⚠ ${SITE_LABEL || "面談予約"}：予約ページで空き枠を取得できませんでした（Googleカレンダーの連携切れの可能性）。\n管理画面からつなぎ直してください：${(process.env.APP_URL || req.nextUrl.origin).replace(/\/+$/, "")}/admin`).catch(() => 0);
+      await notifyLine(`⚠ ${SITE_LABEL || "面談予約："}予約ページで空き枠を取得できませんでした（Googleカレンダーの連携切れの可能性）。\n↓ここを開いて、予約を入れるアカウントを選んで許可すれば直ります（1分）\n${RECONNECT_CALENDAR_URL}`).catch(() => 0);
     }
     return NextResponse.json({ error: "ただいま予約枠を表示できません。時間をおいて再度お試しください。" }, { status: 502 });
   }
