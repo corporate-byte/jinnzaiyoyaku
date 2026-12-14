@@ -455,7 +455,7 @@ export default function SettingsEditor({ initial, personal = false, version = ""
               <textarea rows={16} value={s.bookingMail.body} onChange={(e) => up((d) => void (d.bookingMail.body = e.target.value))} />
             </label>
             <p className="muted small full">
-              次の言葉は予約の内容に置き換わります：{"{名前} {日時} {メニュー} {店舗} {担当} {料金} {キャンセルURL} {チーム名}"}
+              次の言葉は予約の内容に置き換わります：{"{名前} {日時} {メニュー} {店舗} {担当} {料金} {支払期限}（予約日の前日 23:59） {キャンセルURL} {チーム名}"}
             </p>
           </div>
         )}

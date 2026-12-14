@@ -4,7 +4,7 @@ import { findMenu, getSettings, rulesOf } from "@/lib/settings.ts";
 import { recordBooking } from "@/lib/bookingsDb.ts";
 import { notifyLine } from "@/lib/line.ts";
 import { createEvent, newEventId, sendMail } from "@/lib/google.ts";
-import { fillBookingMail, priceText } from "@/lib/bookingMail.ts";
+import { fillBookingMail, payByText, priceText } from "@/lib/bookingMail.ts";
 import { getAvailability, rangeFor } from "@/lib/availability.ts";
 import { localDateStr } from "@/lib/time.ts";
 import { isSlotAvailable } from "@/lib/slots.ts";
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     let mailSent = false;
     if (s.bookingMail.enabled) {
       const whenLong = `${formatJa(start, s.timeZone, { year: "numeric", month: "long", day: "numeric", weekday: "short" })} ${formatJa(start, s.timeZone, { hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
-      const m = fillBookingMail(s, { name, when: whenLong, menu: ev.name, store: store ? [store.name, store.address].filter(Boolean).join(" ") : "", staff: staffName, price: priceText(ev), cancelUrl });
+      const m = fillBookingMail(s, { name, when: whenLong, menu: ev.name, store: store ? [store.name, store.address].filter(Boolean).join(" ") : "", staff: staffName, price: priceText(ev), payBy: payByText(start, s.timeZone), cancelUrl });
       try {
         await sendMail({ to: email, subject: m.subject, text: m.text, replyTo: trainer?.email || s.hostEmail || undefined });
         mailSent = true;
