@@ -73,11 +73,18 @@ export async function POST(req: NextRequest) {
       `\nキャンセルはこちら: ${cancelUrl}`,
     ].filter(Boolean);
 
+    // 予約時メール（振込先の案内など）の文面。Googleカレンダーの招待メールにも同じ内容が載るよう、予定の説明にも入れる
+    const whenLong = `${formatJa(start, s.timeZone, { year: "numeric", month: "long", day: "numeric", weekday: "short" })} ${formatJa(start, s.timeZone, { hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
+    const bookingMail = s.bookingMail.enabled
+      ? fillBookingMail(s, { name, when: whenLong, menu: ev.name, store: store ? [store.name, store.address].filter(Boolean).join(" ") : "", staff: staffName, price: priceText(ev), payBy: payByText(start, s.timeZone), cancelUrl })
+      : null;
+    const description = bookingMail ? `${bookingMail.text}\n\n――――――――――\n${lines.join("\n")}` : lines.join("\n");
+
     const created = await createEvent({
       id: eventId,
       calendarId: config.bookingCalendar,
       summary: store ? `${ev.name} - ${name}様（${store.name}・${trainer?.name}）` : `${ev.name} - ${name}様`,
-      description: lines.join("\n"),
+      description,
       start,
       end,
       timeZone: s.timeZone,
@@ -107,9 +114,8 @@ export async function POST(req: NextRequest) {
 
     // お客様へ予約時のメール（振込先の案内など）。失敗しても予約は成立、社内にLINEで知らせる
     let mailSent = false;
-    if (s.bookingMail.enabled) {
-      const whenLong = `${formatJa(start, s.timeZone, { year: "numeric", month: "long", day: "numeric", weekday: "short" })} ${formatJa(start, s.timeZone, { hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
-      const m = fillBookingMail(s, { name, when: whenLong, menu: ev.name, store: store ? [store.name, store.address].filter(Boolean).join(" ") : "", staff: staffName, price: priceText(ev), payBy: payByText(start, s.timeZone), cancelUrl });
+    if (bookingMail) {
+      const m = bookingMail;
       try {
         await sendMail({ to: email, subject: m.subject, text: m.text, replyTo: trainer?.email || s.hostEmail || undefined });
         mailSent = true;
