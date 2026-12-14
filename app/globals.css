@@ -187,3 +187,6 @@ h3 { font-size: 1rem; margin: 0 0 12px; }
 .store-btn b { color: var(--accent); }
 .pick .store-chosen { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
 .pick .store-chosen .link { margin: 0; }
+
+.inline-num { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 400; font-size: 0.85rem; }
+.inline-num input { width: 80px !important; }

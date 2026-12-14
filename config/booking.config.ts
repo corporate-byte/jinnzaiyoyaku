@@ -19,7 +19,8 @@ export type EventType = {
   bookingWindowDays: number; // 何日先まで予約可能か
   location: { type: "google_meet" } | { type: "zoom"; url: string } | { type: "in_person"; address: string } | { type: "phone" };
   color: string;
-  fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden" };
+  fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden"; noticeDays?: number };
+  minNoticeDays?: number | null; // 日にちで締め切る：今日から何日後の予約から受け付けるか（2なら明後日から。時刻は関係なし）。null なら minNoticeMinutes（時間）で締め切る
   price?: number | null; // 料金（円・税込）。空なら表示しない
   priceLabel?: string; // 料金の前に付ける言葉（例：初回）
 };

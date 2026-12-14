@@ -53,7 +53,7 @@ export async function getSettings(): Promise<Settings> {
   const c = g.__settingsCache;
   if (c && Date.now() - c.at < 5000) return c.v; // 同じリクエスト内の多重読み込みを避ける短いキャッシュ
   const v = await rpc<Settings | null>(T("booking_get_settings"));
-  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false, stores: Array.isArray(v.stores) ? v.stores : [], trainers: Array.isArray(v.trainers) ? v.trainers : [], bookingMail: { enabled: !!v.bookingMail?.enabled, subject: v.bookingMail?.subject ?? "", body: v.bookingMail?.body ?? "" } } : fromDefaults();
+  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false, stores: Array.isArray(v.stores) ? v.stores : [], trainers: Array.isArray(v.trainers) ? v.trainers : [], bookingMail: { enabled: !!v.bookingMail?.enabled, subject: v.bookingMail?.subject ?? "", body: v.bookingMail?.body ?? "" }, eventTypes: v.eventTypes.map((e) => ({ ...e, minNoticeDays: typeof e.fields?.noticeDays === "number" ? e.fields.noticeDays : null })) } : fromDefaults();
   g.__settingsCache = { at: Date.now(), v: s };
   return s;
 }
@@ -146,8 +146,9 @@ export function validateSettings(input: unknown): Settings {
       bookingWindowDays: int(raw.bookingWindowDays, 1, 365, `${n}の予約可能期間`),
       location,
       color: COLOR.test(color) ? color : "#1F74F2",
-      fields: { company: fld(f.company), message: fld(f.message) },
+      fields: { company: fld(f.company), message: fld(f.message), ...(raw.minNoticeDays === "" || raw.minNoticeDays == null ? {} : { noticeDays: int(raw.minNoticeDays, 0, 60, `${n}の締切（日数）`) }) },
       active: raw.active !== false,
+      minNoticeDays: raw.minNoticeDays === "" || raw.minNoticeDays == null ? null : int(raw.minNoticeDays, 0, 60, `${n}の締切（日数）`),
       price: raw.price === "" || raw.price == null ? null : int(raw.price, 0, 1000000, `${n}の料金`),
       priceLabel: str(raw.priceLabel, 20, `${n}の料金の説明`, false),
     };

@@ -26,8 +26,12 @@ export function computeSlots(
   windows?: WindowsByDay,
 ): Record<string, string[]> {
   const tz = rules.timeZone;
-  const earliest = now.getTime() + ev.minNoticeMinutes * 60000;
-  const lastDate = addDays(localDateStr(now, tz), ev.bookingWindowDays);
+  const byDays = ev.minNoticeDays != null && ev.minNoticeDays >= 0;
+  // 日にちで締め切るときは時刻は見ない（今より後であればよい）。時間で締め切るときは「今＋◯分」より後
+  const earliest = byDays ? now.getTime() : now.getTime() + ev.minNoticeMinutes * 60000;
+  const today = localDateStr(now, tz);
+  const firstDate = byDays ? addDays(today, ev.minNoticeDays!) : "";
+  const lastDate = addDays(today, ev.bookingWindowDays);
   const durMs = ev.durationMinutes * 60000;
   const stepMs = ev.intervalMinutes * 60000;
   const before = ev.bufferBeforeMinutes * 60000;
@@ -36,7 +40,7 @@ export function computeSlots(
   const result: Record<string, string[]> = {};
   for (let day = fromDate; day <= toDate; day = addDays(day, 1)) {
     const set = new Set<string>();
-    if (day <= lastDate && !rules.blockedDates.includes(day)) {
+    if (day <= lastDate && day >= firstDate && !rules.blockedDates.includes(day)) {
       const dayStart = zonedToUtc(day, "00:00", tz).getTime();
       const ranges = windows
         ? (windows[day] ?? []).map((w) => [w.start.getTime(), w.end.getTime()] as const)

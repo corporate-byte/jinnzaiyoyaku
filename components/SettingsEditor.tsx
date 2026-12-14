@@ -354,10 +354,29 @@ export default function SettingsEditor({ initial, personal = false, version = ""
                   後の予定との間隔（分）
                   <input type="number" min={0} step={5} value={m.bufferAfterMinutes} onChange={(e) => upMenu(i, (x) => void (x.bufferAfterMinutes = +e.target.value))} />
                 </label>
-                <label className="field">
-                  何時間前まで予約できるか{m.minNoticeMinutes >= 1440 && `（＝${Math.round((m.minNoticeMinutes / 1440) * 10) / 10}日前）`}
-                  <input type="number" min={0} step={0.5} value={noticeHours(m)} onChange={(e) => upMenu(i, (x) => void (x.minNoticeMinutes = Math.round(+e.target.value * 60)))} />
-                </label>
+                <div className="field">
+                  予約の締切
+                  <select
+                    value={m.minNoticeDays != null ? "days" : "hours"}
+                    onChange={(e) => upMenu(i, (x) => void (x.minNoticeDays = e.target.value === "days" ? 2 : null))}
+                  >
+                    <option value="hours">時間で（開始の◯時間前まで）</option>
+                    <option value="days">日にちで（◯日後の予約から受付）</option>
+                  </select>
+                  {m.minNoticeDays != null ? (
+                    <span className="inline-num">
+                      今日から
+                      <input type="number" min={0} max={60} value={m.minNoticeDays} onChange={(e) => upMenu(i, (x) => void (x.minNoticeDays = Math.max(0, +e.target.value || 0)))} />
+                      日後の予約から（{m.minNoticeDays === 0 ? "今日から" : m.minNoticeDays === 1 ? "明日から" : m.minNoticeDays === 2 ? "明後日から" : `${m.minNoticeDays}日後から`}。時刻は関係なし）
+                    </span>
+                  ) : (
+                    <span className="inline-num">
+                      開始の
+                      <input type="number" min={0} step={0.5} value={noticeHours(m)} onChange={(e) => upMenu(i, (x) => void (x.minNoticeMinutes = Math.round(+e.target.value * 60)))} />
+                      時間前まで{m.minNoticeMinutes >= 1440 && `（＝${Math.round((m.minNoticeMinutes / 1440) * 10) / 10}日前）`}
+                    </span>
+                  )}
+                </div>
                 <label className="field">
                   何日先まで予約できるか
                   <input type="number" min={1} value={m.bookingWindowDays} onChange={(e) => upMenu(i, (x) => void (x.bookingWindowDays = +e.target.value))} />

@@ -101,3 +101,13 @@ test("誰か1人でも空いていれば枠が出て、空いている人に割�
   assert.equal(chooseTrainer(menu, r2, [tA, tB], free, booked, jst("2026-11-30T10:00").toISOString(), now)?.id, "b");
   assert.equal(chooseTrainer(menu, r2, [tA, tB], free, [], jst("2026-11-30T10:00").toISOString(), now)?.id, "a");
 });
+
+test("日にちで締め切る：明後日以降なら今日の23:59でも取れる、今日・明日は取れない", () => {
+  const ev2 = { ...ev, minNoticeDays: 2, minNoticeMinutes: 0, bufferBeforeMinutes: 0 };
+  const lateNight = jst("2026-11-28T23:59"); // 土曜の23:59
+  const r = computeSlots(ev2, rules, [], "2026-11-29", "2026-11-30", lateNight);
+  assert.deepEqual(r["2026-11-29"], []); // 明日（日曜）は不可（そもそも休みだが日付でも弾く）
+  assert.equal(r["2026-11-30"][0], jst("2026-11-30T10:00").toISOString()); // 明後日（月曜）10:00 は取れる（約10時間後でもOK）
+  const sunday = jst("2026-11-29T09:00");
+  assert.deepEqual(computeSlots(ev2, rules, [], "2026-11-30", "2026-11-30", sunday)["2026-11-30"], []); // 日曜から見て月曜は明日 → 不可
+});
