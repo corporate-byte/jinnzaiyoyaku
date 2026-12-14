@@ -23,6 +23,9 @@ export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Pr
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** 今動いているアプリの版（Vercelのコミット）。古い画面からの保存を見分けるのに使う */
+export const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA ?? "dev";
+
 // ---- 同じコードで複数の予約サイトを動かす（面談予約 / パーソナル予約） ----
 // DB_PREFIX="personal_" のサイトは personal_bookings などの表を使う。Google連携・LINE通知先の表は共通。
 export const DB_PREFIX = (process.env.DB_PREFIX ?? "").trim();

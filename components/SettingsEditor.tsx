@@ -66,7 +66,7 @@ const uid = (prefix: string, n: number) => `${prefix}-${n}-${Math.random().toStr
 const newStore = (n: number, hours: Hours): Store => ({ id: uid("store", n), name: `店舗${n}`, address: "", weeklyHours: structuredClone(hours), active: true });
 const newTrainer = (n: number): Trainer => ({ id: uid("t", n), name: `トレーナー${n}`, email: "", storeIds: [], active: true });
 
-export default function SettingsEditor({ initial, personal = false }: { initial: Settings; personal?: boolean }) {
+export default function SettingsEditor({ initial, personal = false, version = "" }: { initial: Settings; personal?: boolean; version?: string }) {
   const [s, setS] = useState<Settings>(initial);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -85,7 +85,7 @@ export default function SettingsEditor({ initial, personal = false }: { initial:
     setSaving(true);
     setMsg(null);
     try {
-      const r = await fetch("/api/admin/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+      const r = await fetch("/api/admin/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...s, _v: version }) });
       const j = await r.json();
       if (!r.ok) setMsg({ ok: false, text: j.error || "保存に失敗しました" });
       else {

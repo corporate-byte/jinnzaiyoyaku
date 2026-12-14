@@ -7,8 +7,9 @@ export type LineSite = "mendan" | "personal";
 
 const API = "https://api.line.me/v2/bot";
 
+/** 通知を送れるか（送信はアクセストークンだけで足りる。チャネルシークレットは受信（Webhook）の確認用） */
 export function lineEnabled(): boolean {
-  return !!(process.env.LINE_CHANNEL_ACCESS_TOKEN && process.env.LINE_CHANNEL_SECRET && supabaseEnabled());
+  return !!(process.env.LINE_CHANNEL_ACCESS_TOKEN && supabaseEnabled());
 }
 
 /** Webhook の署名確認（X-Line-Signature） */
