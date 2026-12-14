@@ -20,6 +20,8 @@ export type EventType = {
   location: { type: "google_meet" } | { type: "zoom"; url: string } | { type: "in_person"; address: string } | { type: "phone" };
   color: string;
   fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden" };
+  price?: number | null; // 料金（円・税込）。空なら表示しない
+  priceLabel?: string; // 料金の前に付ける言葉（例：初回）
 };
 
 export const config = {

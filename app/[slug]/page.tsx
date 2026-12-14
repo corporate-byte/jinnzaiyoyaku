@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import BookingWidget from "@/components/BookingWidget";
 import { IS_PERSONAL } from "@/lib/supabase.ts";
 import { activeStores } from "@/lib/personal.ts";
+import { priceText } from "@/lib/bookingMail.ts";
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -21,6 +22,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <ul className="meta">
             {IS_PERSONAL ? <li>👤 担当：空いているトレーナー</li> : config.hostName && <li>👤 担当：{config.hostName}</li>}
             <li>🕒 {ev.durationMinutes}分</li>
+            {priceText(ev) && <li>💴 料金：{priceText(ev)}</li>}
             <li>📍 {IS_PERSONAL ? "店舗（このあと選べます）" : locationLabel}</li>
             <li>🌏 日本時間 ({config.timeZone})</li>
           </ul>

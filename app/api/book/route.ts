@@ -3,7 +3,8 @@ import { config } from "@/config/booking.config.ts";
 import { findMenu, getSettings, rulesOf } from "@/lib/settings.ts";
 import { recordBooking } from "@/lib/bookingsDb.ts";
 import { notifyLine } from "@/lib/line.ts";
-import { createEvent, newEventId } from "@/lib/google.ts";
+import { createEvent, newEventId, sendMail } from "@/lib/google.ts";
+import { fillBookingMail, priceText } from "@/lib/bookingMail.ts";
 import { getAvailability, rangeFor } from "@/lib/availability.ts";
 import { localDateStr } from "@/lib/time.ts";
 import { isSlotAvailable } from "@/lib/slots.ts";
@@ -104,8 +105,24 @@ export async function POST(req: NextRequest) {
         .join("\n"),
     ).catch((e) => console.error("notifyLine failed", e));
 
+    // お客様へ予約時のメール（振込先の案内など）。失敗しても予約は成立、社内にLINEで知らせる
+    let mailSent = false;
+    if (s.bookingMail.enabled) {
+      const whenLong = `${formatJa(start, s.timeZone, { year: "numeric", month: "long", day: "numeric", weekday: "short" })} ${formatJa(start, s.timeZone, { hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
+      const m = fillBookingMail(s, { name, when: whenLong, menu: ev.name, store: store ? [store.name, store.address].filter(Boolean).join(" ") : "", staff: staffName, price: priceText(ev), cancelUrl });
+      try {
+        await sendMail({ to: email, subject: m.subject, text: m.text, replyTo: trainer?.email || s.hostEmail || undefined });
+        mailSent = true;
+      } catch (e) {
+        console.error("booking mail failed", e);
+        await notifyLine(`⚠ ${SITE_LABEL}予約時のメール（振込先の案内）を送れませんでした\n${name} 様 ${when}\n${String((e as Error).message).slice(0, 150)}`).catch(() => 0);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
+      mailSent,
+      price: priceText(ev) || null,
       eventId: created.id,
       start: start.toISOString(),
       end: end.toISOString(),

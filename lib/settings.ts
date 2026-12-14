@@ -8,6 +8,9 @@ export type Hours = Record<Weekday, { start: string; end: string }[]>;
 /** 店舗（パーソナル予約）。受付時間は店舗ごと */
 export type Store = { id: string; name: string; address: string; weeklyHours: Hours; active: boolean };
 /** トレーナー（パーソナル予約）。担当店舗の枠に自動で割り当てる */
+/** 予約が入ったときにお客様へ送るメール（振込先の案内など） */
+export type BookingMail = { enabled: boolean; subject: string; body: string };
+
 export type Trainer = { id: string; name: string; email: string; storeIds: string[]; active: boolean };
 export type Settings = {
   teamName: string;
@@ -22,6 +25,7 @@ export type Settings = {
   eventTypes: Menu[];
   stores: Store[];
   trainers: Trainer[];
+  bookingMail: BookingMail;
 };
 
 const g = globalThis as unknown as { __settings?: Settings; __settingsCache?: { at: number; v: Settings } };
@@ -40,6 +44,7 @@ function fromDefaults(): Settings {
     eventTypes: defaults.eventTypes.map((e) => ({ ...structuredClone(e), active: true })),
     stores: [],
     trainers: [],
+    bookingMail: { enabled: false, subject: "", body: "" },
   };
 }
 
@@ -48,7 +53,7 @@ export async function getSettings(): Promise<Settings> {
   const c = g.__settingsCache;
   if (c && Date.now() - c.at < 5000) return c.v; // 同じリクエスト内の多重読み込みを避ける短いキャッシュ
   const v = await rpc<Settings | null>(T("booking_get_settings"));
-  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false, stores: Array.isArray(v.stores) ? v.stores : [], trainers: Array.isArray(v.trainers) ? v.trainers : [] } : fromDefaults();
+  const s = v && v.eventTypes ? { ...v, hostName: v.hostName ?? "", hostEmail: v.hostEmail ?? "", availabilityMode: (v.availabilityMode === "keyword" ? "keyword" : "weekly") as Settings["availabilityMode"], availabilityKeyword: v.availabilityKeyword || "伏見", reminderEnabled: v.reminderEnabled !== false, stores: Array.isArray(v.stores) ? v.stores : [], trainers: Array.isArray(v.trainers) ? v.trainers : [], bookingMail: { enabled: !!v.bookingMail?.enabled, subject: v.bookingMail?.subject ?? "", body: v.bookingMail?.body ?? "" } } : fromDefaults();
   g.__settingsCache = { at: Date.now(), v: s };
   return s;
 }
@@ -143,6 +148,8 @@ export function validateSettings(input: unknown): Settings {
       color: COLOR.test(color) ? color : "#1F74F2",
       fields: { company: fld(f.company), message: fld(f.message) },
       active: raw.active !== false,
+      price: raw.price === "" || raw.price == null ? null : int(raw.price, 0, 1000000, `${n}の料金`),
+      priceLabel: str(raw.priceLabel, 20, `${n}の料金の説明`, false),
     };
   });
   const hostEmail = String(x.hostEmail ?? "").trim();
@@ -196,5 +203,14 @@ export function validateSettings(input: unknown): Settings {
     eventTypes,
     stores,
     trainers,
+    bookingMail: (() => {
+      const m = (x.bookingMail ?? {}) as Record<string, unknown>;
+      const enabled = m.enabled === true;
+      return {
+        enabled,
+        subject: str(m.subject, 200, "予約時メールの件名", enabled),
+        body: str(m.body, 5000, "予約時メールの本文", enabled),
+      };
+    })(),
   };
 }

@@ -329,6 +329,14 @@ export default function SettingsEditor({ initial, personal = false }: { initial:
                   <textarea rows={5} value={m.description} onChange={(e) => upMenu(i, (x) => void (x.description = e.target.value))} />
                 </label>
                 <label className="field">
+                  料金（円・税込。空なら表示しない）
+                  <input type="number" min={0} step={100} value={m.price ?? ""} onChange={(e) => upMenu(i, (x) => void (x.price = e.target.value === "" ? null : +e.target.value))} />
+                </label>
+                <label className="field">
+                  料金の前に付ける言葉（例：初回）
+                  <input value={m.priceLabel ?? ""} onChange={(e) => upMenu(i, (x) => void (x.priceLabel = e.target.value))} />
+                </label>
+                <label className="field">
                   所要時間（分）
                   <input type="number" min={5} step={5} value={m.durationMinutes} onChange={(e) => upMenu(i, (x) => void (x.durationMinutes = +e.target.value))} />
                 </label>
@@ -347,7 +355,7 @@ export default function SettingsEditor({ initial, personal = false }: { initial:
                   <input type="number" min={0} step={5} value={m.bufferAfterMinutes} onChange={(e) => upMenu(i, (x) => void (x.bufferAfterMinutes = +e.target.value))} />
                 </label>
                 <label className="field">
-                  何時間前まで予約できるか
+                  何時間前まで予約できるか{m.minNoticeMinutes >= 1440 && `（＝${Math.round((m.minNoticeMinutes / 1440) * 10) / 10}日前）`}
                   <input type="number" min={0} step={0.5} value={noticeHours(m)} onChange={(e) => upMenu(i, (x) => void (x.minNoticeMinutes = Math.round(+e.target.value * 60)))} />
                 </label>
                 <label className="field">
@@ -428,6 +436,29 @@ export default function SettingsEditor({ initial, personal = false }: { initial:
             )}
           </div>
         ))}
+      </section>
+
+      <section className="card pad">
+        <h2>予約が入ったときにお客様へ送るメール</h2>
+        <label className="field field-check">
+          <input type="checkbox" checked={s.bookingMail.enabled} onChange={(e) => up((d) => void (d.bookingMail.enabled = e.target.checked))} />
+          予約が入ったらすぐ、お客様にこのメールを送る（振込先のご案内など。送信元は前日リマインドと同じGmail）
+        </label>
+        {s.bookingMail.enabled && (
+          <div className="menu-form" style={{ padding: "8px 0 0" }}>
+            <label className="field full">
+              件名
+              <input value={s.bookingMail.subject} onChange={(e) => up((d) => void (d.bookingMail.subject = e.target.value))} />
+            </label>
+            <label className="field full">
+              本文
+              <textarea rows={16} value={s.bookingMail.body} onChange={(e) => up((d) => void (d.bookingMail.body = e.target.value))} />
+            </label>
+            <p className="muted small full">
+              次の言葉は予約の内容に置き換わります：{"{名前} {日時} {メニュー} {店舗} {担当} {料金} {キャンセルURL} {チーム名}"}
+            </p>
+          </div>
+        )}
       </section>
 
       <div className="save-bar">

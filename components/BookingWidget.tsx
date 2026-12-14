@@ -12,7 +12,7 @@ type Props = {
   stores?: { id: string; name: string; address: string }[];
 };
 
-type Done = { label: string; meetUrl: string | null; locationText: string | null; storeName?: string | null; staffName?: string | null; cancelUrl: string };
+type Done = { label: string; meetUrl: string | null; locationText: string | null; storeName?: string | null; staffName?: string | null; price?: string | null; mailSent?: boolean; cancelUrl: string };
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 
@@ -138,6 +138,8 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
           )}
           {done.locationText && <p>場所: {done.locationText}</p>}
           {done.staffName && <p>担当: {done.staffName}</p>}
+          {done.price && <p>料金: {done.price}</p>}
+          {done.mailSent && <p className="ok">{form.email} 宛に、お振込先などのご案内メールをお送りしました。</p>}
           <p className="muted">
             {form.email} 宛にGoogleカレンダーの招待メールをお送りしました。
           </p>

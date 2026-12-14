@@ -10,6 +10,7 @@ import { addDays, formatJa, localDateStr, zonedToUtc } from "@/lib/time.ts";
 import AdminCancelButton from "@/components/AdminCancelButton";
 import LineTestButton from "@/components/LineTestButton";
 import ReminderButton from "@/components/ReminderButton";
+import { priceText } from "@/lib/bookingMail.ts";
 import { lineEnabled, listTargets } from "@/lib/line.ts";
 
 export const dynamic = "force-dynamic";
@@ -194,7 +195,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               <strong>{e.name}{!e.active && <span className="muted small">（非公開）</span>}</strong>
               <div className="small muted">
                 {e.durationMinutes}分・{e.intervalMinutes}分刻み・前後の間隔 {e.bufferBeforeMinutes}/{e.bufferAfterMinutes}分・
-                {e.minNoticeMinutes >= 60 ? `${Math.round(e.minNoticeMinutes / 60)}時間前` : `${e.minNoticeMinutes}分前`}まで・{e.bookingWindowDays}日先まで・{LOCATION[e.location.type]}
+                {e.minNoticeMinutes >= 60 ? `${Math.round(e.minNoticeMinutes / 60)}時間前` : `${e.minNoticeMinutes}分前`}まで・{e.bookingWindowDays}日先まで・{LOCATION[e.location.type]}{priceText(e) && `・${priceText(e)}`}
               </div>
               <Link className="small" href={`/${e.slug}`} target="_blank">/{e.slug} ↗</Link>
             </div>
