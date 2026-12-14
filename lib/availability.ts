@@ -67,7 +67,11 @@ export async function getAvailability(s: Settings, timeMin: Date, timeMax: Date)
         const r = splitByKeyword(hostEvents, keyword, s);
         return { busy: [...r.busy, ...mine], windows: r.windows };
       }
-      const busy = hostEvents.filter((e) => e.busy && !e.allDay).map((e) => ({ start: e.start, end: e.end }));
+      // 曜日ごとの受付時間で受け付けるときは、「伏見」などのキーワードの予定は無視する（予定ありとして数えない）
+      const kw = keyword.trim().toLowerCase();
+      const busy = hostEvents
+        .filter((e) => e.busy && !e.allDay && !(kw && !e.mine && e.summary.toLowerCase().includes(kw)))
+        .map((e) => ({ start: e.start, end: e.end }));
       return { busy: [...busy, ...mine] };
     }
     // 題名が読めない（予定の有無だけ共有されている）場合：予定ありの時間だけ使う

@@ -155,7 +155,7 @@ export default function SettingsEditor({ initial, personal = false, version = ""
             {s.hostEmail ? "担当者のカレンダー" : "連携しているGoogleカレンダー"}で、題名に「{s.availabilityKeyword || "伏見"}」が入った予定の時間だけ予約できます（例：「伏見 10:00〜18:00」）。その時間帯でも、同じカレンダーにほかの予定が入っているところは予約できません。終日の「{s.availabilityKeyword || "伏見"}」予定の日は、下の曜日ごとの受付時間（未設定の曜日は10:00〜19:00）で受け付けます。
           </p>
         ) : (
-          <p className="muted small">曜日ごとに受け付ける時間帯。「＋時間帯」で昼休みを分けるなど複数設定できます。Googleカレンダーに予定がある時間は予約できません。</p>
+          <p className="muted small">曜日ごとに受け付ける時間帯。「＋時間帯」で昼休みを分けるなど複数設定できます。Googleカレンダーに予定がある時間は予約できません（題名に「{s.availabilityKeyword || "伏見"}」が入った予定は無視します）。</p>
         )}
         <HoursEditor hours={s.weeklyHours} edit={(f) => up((d) => f(d.weeklyHours))} />
       </section>
