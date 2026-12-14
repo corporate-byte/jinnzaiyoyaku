@@ -386,3 +386,16 @@ export function newEventId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(26));
   return "bk" + Array.from(bytes, (b) => chars[b & 31]).join("");
 }
+
+/** リマインド・予約時メールの送信用の連携が使えるか（メールは送らない） */
+export async function mailCheck(): Promise<string> {
+  try {
+    const at = await accessToken("mail");
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(at)}`);
+    if (!r.ok) return `NG (tokeninfo ${r.status})`;
+    const scope = String((await r.json()).scope ?? "");
+    return scope.includes("gmail.send") ? "OK" : "NG（メール送信の許可がありません）";
+  } catch (e) {
+    return `NG（${String((e as Error).message).replace(/sb_secret_\S+/g, "***").slice(0, 120)}）`;
+  }
+}

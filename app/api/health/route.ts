@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rpc, supabaseEnabled, T, SITE_ID } from "@/lib/supabase.ts";
-import { isMock } from "@/lib/google.ts";
+import { isMock, mailCheck } from "@/lib/google.ts";
+import { lineCheck } from "@/lib/line.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +29,6 @@ export async function GET() {
       supabase = "接続エラー: " + String((e as Error).message).replace(/sb_secret_\S+|eyJ\S+/g, "***").slice(0, 200);
     }
   }
-  return NextResponse.json({ site: SITE_ID, supabase, google: (await isMock()) ? "デモモード" : "Google連携", env }, { headers: { "Cache-Control": "no-store" } });
+  const checks = { line: await lineCheck(), mail: await mailCheck() };
+  return NextResponse.json({ site: SITE_ID, checks, supabase, google: (await isMock()) ? "デモモード" : "Google連携", env }, { headers: { "Cache-Control": "no-store" } });
 }

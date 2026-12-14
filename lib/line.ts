@@ -66,3 +66,15 @@ export async function notifyLine(text: string): Promise<number> {
   }
   return ok;
 }
+
+/** トークンが使えるか（メッセージは送らない）。結果は短いコードだけ返す */
+export async function lineCheck(): Promise<string> {
+  if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) return "トークン未設定";
+  try {
+    const res = await fetch(`${API}/info`, { headers: { Authorization: `Bearer ${process.env.LINE_CHANNEL_ACCESS_TOKEN}` } });
+    if (res.ok) return "OK";
+    return `NG (${res.status}${res.status === 401 ? "：トークンが違うか、再発行で無効になっています" : ""})`;
+  } catch (e) {
+    return `NG（${String((e as Error).message).slice(0, 60)}）`;
+  }
+}
