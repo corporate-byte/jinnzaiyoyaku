@@ -208,7 +208,10 @@ export async function sendMail(input: { to: string; subject: string; text: strin
   });
   if (!res.ok) {
     const t = await res.text();
-    if (res.status === 403 && /insufficient|scope|PERMISSION/i.test(t)) throw new Error("メール送信の許可がありません。管理画面の「送信元のGmailを連携」を押し直して、メール送信を許可してください");
+    // Gmail API が有効になっていない（Google Cloud の設定）
+    if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(t))
+      throw new Error("Google CloudでGmail APIが有効になっていません。https://console.cloud.google.com/apis/library/gmail.googleapis.com を開いて（プロジェクト jinnzaiyoyaku）「有効にする」を押してください");
+    if (res.status === 403 && /insufficient|scope/i.test(t)) throw new Error("メール送信の許可がありません。送信元のGmailをつなぎ直して、メール送信を許可してください");
     throw new Error(`gmail send failed: ${res.status} ${t.slice(0, 300)}`);
   }
 }

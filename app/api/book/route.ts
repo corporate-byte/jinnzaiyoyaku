@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
         mailSent = true;
       } catch (e) {
         console.error("booking mail failed", e);
-        await notifyLine(`⚠ ${SITE_LABEL}予約時のメール（振込先の案内）を送れませんでした\n${name} 様 ${when}（${email}）\n${String((e as Error).message).slice(0, 150)}${/連携|invalid_grant|許可/.test(String((e as Error).message)) ? `\n↓ここを開いて送信元のGmailを選んで許可すれば直ります\n${RECONNECT_MAIL_URL}\n（このお客様には手動で振込先をご連絡ください）` : ""}`).catch(() => 0);
+        await notifyLine(`⚠ ${SITE_LABEL}予約時のメール（振込先の案内）を送れませんでした\n${name} 様 ${when}（${email}）\n${String((e as Error).message).slice(0, 150)}${/連携|invalid_grant|許可がありません/.test(String((e as Error).message)) ? `\n↓ここを開いて送信元のGmailを選んで許可すれば直ります\n${RECONNECT_MAIL_URL}\n（このお客様には手動で振込先をご連絡ください）` : ""}`).catch(() => 0);
       }
     }
 
