@@ -65,3 +65,13 @@ export async function listForReminder(from: Date, to: Date): Promise<ReminderRow
 export async function markReminded(id: string): Promise<void> {
   await sb(`/${T("bookings")}?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ reminder_sent_at: new Date().toISOString() }) });
 }
+
+/** 1件の予約記録（キャンセルページの表示用）。なければ null */
+export async function getBookingRow(id: string): Promise<{ summary: string; start: Date; end: Date; status: string } | null> {
+  if (!supabaseEnabled()) return null;
+  const q = new URLSearchParams({ select: "menu,name,start_at,end_at,status,store_name", id: `eq.${id}` });
+  const rows = (await (await sb(`/${T("bookings")}?${q}`)).json()) as { menu: string; name: string; start_at: string; end_at: string; status: string; store_name: string | null }[];
+  const r = rows[0];
+  if (!r) return null;
+  return { summary: `${r.menu}${r.store_name ? `（${r.store_name}）` : ""} - ${r.name}様`, start: new Date(r.start_at), end: new Date(r.end_at), status: r.status };
+}

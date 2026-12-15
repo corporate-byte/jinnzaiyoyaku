@@ -26,6 +26,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error(e);
-    return NextResponse.json({ error: "キャンセルに失敗しました" }, { status: 502 });
+    return NextResponse.json({ error: `キャンセルに失敗しました（${String((e as Error).message).slice(0, 80)}）` }, { status: 502 });
   }
 }
