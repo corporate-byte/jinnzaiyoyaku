@@ -411,6 +411,12 @@ export default function SettingsEditor({ initial, personal = false, version = ""
                   </label>
                 )}
                 <label className="field">
+                  電話番号の入力
+                  <select value={m.fields.phone ?? "required"} onChange={(e) => upMenu(i, (x) => void (x.fields.phone = e.target.value as NonNullable<Menu["fields"]["phone"]>))}>
+                    <option value="required">必須</option><option value="optional">任意</option><option value="hidden">表示しない</option>
+                  </select>
+                </label>
+                <label className="field">
                   会社名の入力
                   <select value={m.fields.company} onChange={(e) => upMenu(i, (x) => void (x.fields.company = e.target.value as Menu["fields"]["company"]))}>
                     <option value="optional">任意</option><option value="required">必須</option><option value="hidden">表示しない</option>

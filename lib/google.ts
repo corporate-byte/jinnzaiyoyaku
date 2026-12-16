@@ -272,6 +272,7 @@ export type Booking = {
   menu: string;
   name: string;
   email: string;
+  phone?: string;
   company: string;
   message: string;
   meetUrl?: string;
@@ -286,7 +287,7 @@ export type Booking = {
 export async function listBookings(calendarId: string, timeMin: Date, timeMax: Date): Promise<Booking[]> {
   const fromMeta = (id: string, start: Date, end: Date, m: Record<string, string>, meetUrl?: string, htmlLink?: string): Booking => ({
     id, start, end, meetUrl, htmlLink,
-    slug: m.slug ?? "", menu: m.menu ?? "", name: m.name ?? "", email: m.email ?? "", company: m.company ?? "", message: m.message ?? "",
+    slug: m.slug ?? "", menu: m.menu ?? "", name: m.name ?? "", email: m.email ?? "", phone: m.phone ?? "", company: m.company ?? "", message: m.message ?? "",
   });
   if (await isMock()) {
     return mockEvents

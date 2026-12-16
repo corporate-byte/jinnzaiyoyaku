@@ -26,10 +26,14 @@ export async function POST(req: NextRequest) {
   const name = String(b.name ?? "").trim().slice(0, 100);
   const email = String(b.email ?? "").trim().slice(0, 200);
   const company = String(b.company ?? "").trim().slice(0, 200);
+  const phoneField = ev.fields.phone ?? "required";
+  const phone = phoneField === "hidden" ? "" : String(b.phone ?? "").normalize("NFKC").replace(/[‐－ー―]/g, "-").trim().slice(0, 30);
   const message = String(b.message ?? "").trim().slice(0, 2000);
   const start = new Date(String(b.start ?? ""));
   if (!name) return NextResponse.json({ error: "お名前を入力してください" }, { status: 400 });
   if (!EMAIL.test(email)) return NextResponse.json({ error: "メールアドレスが正しくありません" }, { status: 400 });
+  if (phoneField === "required" && !phone) return NextResponse.json({ error: "電話番号を入力してください" }, { status: 400 });
+  if (phone && (!/^[0-9+()\- ]+$/.test(phone) || phone.replace(/\D/g, "").length < 10 || phone.replace(/\D/g, "").length > 15)) return NextResponse.json({ error: "電話番号が正しくありません（例：090-1234-5678）" }, { status: 400 });
   if (ev.fields.company === "required" && !company) return NextResponse.json({ error: "会社名を入力してください" }, { status: 400 });
   if (ev.fields.message === "required" && !message) return NextResponse.json({ error: "メッセージを入力してください" }, { status: 400 });
   if (isNaN(start.getTime())) return NextResponse.json({ error: "日時が正しくありません" }, { status: 400 });
@@ -68,6 +72,7 @@ export async function POST(req: NextRequest) {
       staffName && `担当: ${staffName}`,
       `お名前: ${name}`,
       `メール: ${email}`,
+      phone && `電話: ${phone}`,
       company && `会社名: ${company}`,
       message && `\nメッセージ:\n${message}`,
       `\nキャンセルはこちら: ${cancelUrl}`,
@@ -95,19 +100,19 @@ export async function POST(req: NextRequest) {
       googleMeet: !store && ev.location.type === "google_meet", // 店舗での予約（パーソナル）はMeetを作らない
       location: locationText,
       // 拡張プロパティは1値1024バイトまで
-      meta: { slug: ev.slug, menu: ev.name, name, email, company, message: message.slice(0, 300), ...(store ? { store: store.name } : {}), ...(trainer ? { trainer: trainer.name } : {}) },
+      meta: { slug: ev.slug, menu: ev.name, name, email, phone, company, message: message.slice(0, 300), ...(store ? { store: store.name } : {}), ...(trainer ? { trainer: trainer.name } : {}) },
     });
 
     // 予約記録を Supabase に保存（失敗しても予約自体は成立しているので続行）
     await recordBooking({
-      id: created.id, slug: ev.slug, menu: ev.name, start, end, name, email, company, message, meetUrl: created.meetUrl,
+      id: created.id, slug: ev.slug, menu: ev.name, start, end, name, email, phone, company, message, meetUrl: created.meetUrl,
       storeId: store?.id, storeName: store?.name, trainerId: trainer?.id, trainerName: trainer?.name,
     }).catch((e) => console.error("recordBooking failed", e));
 
     // 社内へLINE通知（失敗しても予約は成立）
     const when = `${formatJa(start, s.timeZone, { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
     await notifyLine(
-      [`🔔 ${SITE_LABEL}新しい${IS_PERSONAL ? "" : "面談"}予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, store && `店舗: ${store.name}`, trainer && `担当トレーナー: ${trainer.name}`, `メール: ${email}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, `管理画面: ${appUrl}/admin`]
+      [`🔔 ${SITE_LABEL}新しい${IS_PERSONAL ? "" : "面談"}予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, store && `店舗: ${store.name}`, trainer && `担当トレーナー: ${trainer.name}`, `メール: ${email}`, phone && `電話: ${phone}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, `管理画面: ${appUrl}/admin`]
         .filter(Boolean)
         .join("\n"),
     ).catch((e) => console.error("notifyLine failed", e));

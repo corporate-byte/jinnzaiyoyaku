@@ -138,7 +138,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
                 <div className="b-main">
                   <div><strong>{b.name || "（名前なし）"}</strong> 様{b.company && <span className="muted">｜{b.company}</span>}</div>
                   <div className="small muted">{b.menu}{b.storeName && <>｜📍 {b.storeName}</>}{b.trainerName && <>｜👤 {b.trainerName}</>}</div>
-                  <div className="small"><a href={`mailto:${b.email}`}>{b.email}</a></div>
+                  <div className="small"><a href={`mailto:${b.email}`}>{b.email}</a>{b.phone && <>｜<a href={`tel:${b.phone}`}>{b.phone}</a></>}</div>
                   {b.message && <div className="small b-msg">{b.message}</div>}
                 </div>
                 <div className="b-actions">

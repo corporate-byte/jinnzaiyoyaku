@@ -7,7 +7,7 @@ type Props = {
   timeZone: string;
   durationMinutes: number;
   windowDays: number;
-  fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden" };
+  fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden"; phone?: "required" | "optional" | "hidden" };
   /** 店舗を選ぶ予約（パーソナル）のときだけ渡す */
   stores?: { id: string; name: string; address: string }[];
 };
@@ -48,7 +48,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
   const [day, setDay] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>(null);
   const [step, setStep] = useState<"pick" | "form" | "done">("pick");
-  const [form, setForm] = useState({ name: "", email: "", company: "", message: "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", company: "", message: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
@@ -152,6 +152,7 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
   }
 
   if (step === "form" && start) {
+    const phoneField = fields.phone ?? "required";
     const label = (k: "company" | "message", t: string) => `${t}${fields[k] === "required" ? "（必須）" : "（任意）"}`;
     return (
       <section className="panel" style={style}>
@@ -169,6 +170,12 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
             メールアドレス（必須）
             <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
           </label>
+          {phoneField !== "hidden" && (
+            <label>
+              電話番号{phoneField === "required" ? "（必須）" : "（任意）"}
+              <input required={phoneField === "required"} type="tel" inputMode="tel" placeholder="例：090-1234-5678" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" />
+            </label>
+          )}
           {fields.company !== "hidden" && (
             <label>
               {label("company", "会社名")}

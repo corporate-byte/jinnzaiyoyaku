@@ -4,7 +4,7 @@ import type { Booking } from "./google.ts";
 
 type Row = {
   id: string; slug: string; menu: string; start_at: string; end_at: string; name: string; email: string;
-  company: string | null; message: string | null; meet_url: string | null; status: string;
+  phone?: string | null; company: string | null; message: string | null; meet_url: string | null; status: string;
   store_id?: string | null; store_name?: string | null; trainer_id?: string | null; trainer_name?: string | null;
 };
 
@@ -15,7 +15,7 @@ export async function recordBooking(b: Omit<Booking, "htmlLink">): Promise<void>
     prefer: "return=minimal",
     body: JSON.stringify({
       id: b.id, slug: b.slug, menu: b.menu, start_at: b.start.toISOString(), end_at: b.end.toISOString(),
-      name: b.name, email: b.email, company: b.company || null, message: b.message || null, meet_url: b.meetUrl ?? null, status: "confirmed",
+      name: b.name, email: b.email, phone: b.phone || null, company: b.company || null, message: b.message || null, meet_url: b.meetUrl ?? null, status: "confirmed",
       store_id: b.storeId ?? null, store_name: b.storeName ?? null, trainer_id: b.trainerId ?? null, trainer_name: b.trainerName ?? null,
     }),
   });
@@ -37,7 +37,7 @@ export async function listBookingsDb(from: Date, to: Date): Promise<Booking[]> {
   const rows = (await (await sb(`/${T("bookings")}?${q}`)).json()) as Row[];
   return rows.map((r) => ({
     id: r.id, slug: r.slug, menu: r.menu, start: new Date(r.start_at), end: new Date(r.end_at), name: r.name, email: r.email,
-    company: r.company ?? "", message: r.message ?? "", meetUrl: r.meet_url ?? undefined,
+    phone: r.phone ?? "", company: r.company ?? "", message: r.message ?? "", meetUrl: r.meet_url ?? undefined,
     storeId: r.store_id ?? undefined, storeName: r.store_name ?? undefined, trainerId: r.trainer_id ?? undefined, trainerName: r.trainer_name ?? undefined,
   }));
 }

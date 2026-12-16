@@ -146,7 +146,7 @@ export function validateSettings(input: unknown): Settings {
       bookingWindowDays: int(raw.bookingWindowDays, 1, 365, `${n}の予約可能期間`),
       location,
       color: COLOR.test(color) ? color : "#1F74F2",
-      fields: { company: fld(f.company), message: fld(f.message), ...(raw.minNoticeDays === "" || raw.minNoticeDays == null ? {} : { noticeDays: int(raw.minNoticeDays, 0, 60, `${n}の締切（日数）`) }) },
+      fields: { company: fld(f.company), message: fld(f.message), phone: f.phone == null || f.phone === "" ? "required" : fld(f.phone), ...(raw.minNoticeDays === "" || raw.minNoticeDays == null ? {} : { noticeDays: int(raw.minNoticeDays, 0, 60, `${n}の締切（日数）`) }) },
       active: raw.active !== false,
       minNoticeDays: raw.minNoticeDays === "" || raw.minNoticeDays == null ? null : int(raw.minNoticeDays, 0, 60, `${n}の締切（日数）`),
       price: raw.price === "" || raw.price == null ? null : int(raw.price, 0, 1000000, `${n}の料金`),
