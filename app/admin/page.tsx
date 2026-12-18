@@ -12,6 +12,7 @@ import LineTestButton from "@/components/LineTestButton";
 import ReminderButton from "@/components/ReminderButton";
 import { priceText } from "@/lib/bookingMail.ts";
 import { lineEnabled, listTargets } from "@/lib/line.ts";
+import TeamName from "@/components/TeamName";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <main className="wrap wide admin">
       <header className="admin-head">
         <div>
-          <p className="muted small">{config.teamName}</p>
+          <p className="muted small"><TeamName name={config.teamName} /></p>
           <h1>管理画面</h1>
         </div>
         <nav className="admin-nav">

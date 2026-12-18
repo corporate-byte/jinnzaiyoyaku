@@ -8,7 +8,7 @@ export default async function Privacy() {
     <main className="wrap">
       <div className="card pad legal">
         <h1>プライバシーポリシー</h1>
-        <p>{s.teamName}（以下「当社」）は、面談予約ページ（以下「本サービス」）で取得する個人情報を次のとおり取り扱います。</p>
+        <p>{s.teamName.replace(/\u3000+/g, " ")}（以下「当社」）は、面談予約ページ（以下「本サービス」）で取得する個人情報を次のとおり取り扱います。</p>
         <h2>1. 取得する情報</h2>
         <p>お名前、メールアドレス、会社名、メッセージ、予約日時。</p>
         <h2>2. 利用目的</h2>

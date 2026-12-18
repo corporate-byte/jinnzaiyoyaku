@@ -8,7 +8,7 @@ export default async function Terms() {
     <main className="wrap">
       <div className="card pad legal">
         <h1>利用規約</h1>
-        <p>本規約は、{s.teamName}（以下「当社」）が提供する面談予約ページ（以下「本サービス」）の利用条件を定めます。</p>
+        <p>本規約は、{s.teamName.replace(/\u3000+/g, " ")}（以下「当社」）が提供する面談予約ページ（以下「本サービス」）の利用条件を定めます。</p>
         <h2>1. 予約</h2>
         <p>予約は、本サービスで日時を選び必要事項を入力して確定した時点で成立します。</p>
         <h2>2. キャンセル</h2>

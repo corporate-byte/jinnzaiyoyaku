@@ -26,7 +26,7 @@ export type EventType = {
 };
 
 export const config = {
-  teamName: "株式会社Mamba Like無料転職相談のご予約",
+  teamName: "株式会社Mamba Like　無料転職相談のご予約",
   hostName: "松本",
   hostEmail: "", // 担当者のメールアドレス（予約の招待を送る）
   timeZone: "Asia/Tokyo",

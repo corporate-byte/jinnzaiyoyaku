@@ -107,7 +107,7 @@ export default function SettingsEditor({ initial, personal = false, version = ""
       <section className="card pad">
         <h2>基本</h2>
         <label className="field">
-          チーム名（予約ページの上に表示）
+          チーム名（予約ページの上に表示。全角スペース「　」を入れるとそこで改行します）
           <input value={s.teamName} onChange={(e) => up((d) => void (d.teamName = e.target.value))} />
         </label>
         {!personal && (
