@@ -6,7 +6,7 @@ import BookingWidget from "@/components/BookingWidget";
 import { IS_PERSONAL } from "@/lib/supabase.ts";
 import { activeStores } from "@/lib/personal.ts";
 import { priceText } from "@/lib/bookingMail.ts";
-import TeamName from "@/components/TeamName";
+import TeamName, { NoBreakParen } from "@/components/TeamName";
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -19,7 +19,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <div className="card booking">
         <aside className="info">
           <p className="muted small"><TeamName name={config.teamName} /></p>
-          <h1 style={{ color: ev.color }}>{ev.name}</h1>
+          <h1 style={{ color: ev.color }}><NoBreakParen text={ev.name} /></h1>
           <ul className="meta">
             {IS_PERSONAL ? <li>👤 担当：空いているトレーナー</li> : config.hostName && <li>👤 担当：{config.hostName}</li>}
             <li>🕒 {ev.durationMinutes}分</li>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/settings.ts";
 import { priceText } from "@/lib/bookingMail.ts";
-import TeamName from "@/components/TeamName";
+import TeamName, { NoBreakParen } from "@/components/TeamName";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +18,8 @@ export default async function Home() {
         {config.eventTypes.filter((e) => e.active).map((ev) => (
           <li key={ev.slug}>
             <Link href={`/${ev.slug}`} className="menu-item" style={{ borderLeftColor: ev.color }}>
-              <span className="menu-name">{ev.name}</span>
-              <span className="muted">🕒 {ev.durationMinutes}分{priceText(ev) && `・${priceText(ev)}`}</span>
+              <span className="menu-name"><NoBreakParen text={ev.name} /></span>
+              <span className="muted nobr">🕒 {ev.durationMinutes}分{priceText(ev) && `・${priceText(ev)}`}</span>
             </Link>
           </li>
         ))}

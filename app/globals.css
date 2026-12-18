@@ -194,3 +194,5 @@ h3 { font-size: 1rem; margin: 0 0 12px; }
 /* チーム名：全角スペースの位置で改行、言葉の途中で切れにくく */
 .tn-part { display: inline-block; word-break: auto-phrase; }
 h1 .tn-part, p .tn-part { max-width: 100%; }
+.tn-part + .tn-part { margin-left: 0.4em; }
+.nobr { white-space: nowrap; }
