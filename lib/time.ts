@@ -36,6 +36,15 @@ export function localDateStr(date: Date, timeZone: string): string {
 }
 
 /** "YYYY-MM-DD" に n 日足す */
+/** 予約できる最後の日。windowMonths があれば「◯か月後の月末」（0=今月末, 1=来月末）、なければ今日＋日数 */
+export function lastBookableDate(today: string, windowDays: number, windowMonths?: number | null): string {
+  if (windowMonths != null && windowMonths >= 0) {
+    const [y, m] = today.split("-").map(Number);
+    return new Date(Date.UTC(y, m + windowMonths, 0)).toISOString().slice(0, 10);
+  }
+  return addDays(today, windowDays);
+}
+
 export function addDays(dateStr: string, n: number): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   const t = new Date(Date.UTC(y, m - 1, d + n));

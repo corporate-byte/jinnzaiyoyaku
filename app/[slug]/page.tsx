@@ -36,6 +36,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           durationMinutes={ev.durationMinutes}
           fields={ev.fields}
           windowDays={ev.bookingWindowDays}
+          windowMonths={ev.fields.windowMonths}
           stores={IS_PERSONAL ? activeStores(config).map((st) => ({ id: st.id, name: st.name, address: st.address })) : undefined}
         />
       </div>

@@ -1,5 +1,5 @@
 import type { EventType, Weekday } from "../config/booking.config.ts";
-import { addDays, localDateStr, weekdayOf, zonedToUtc } from "./time.ts";
+import { addDays, lastBookableDate, localDateStr, weekdayOf, zonedToUtc } from "./time.ts";
 
 export type Interval = { start: Date; end: Date };
 
@@ -31,7 +31,7 @@ export function computeSlots(
   const earliest = byDays ? now.getTime() : now.getTime() + ev.minNoticeMinutes * 60000;
   const today = localDateStr(now, tz);
   const firstDate = byDays ? addDays(today, ev.minNoticeDays!) : "";
-  const lastDate = addDays(today, ev.bookingWindowDays);
+  const lastDate = lastBookableDate(today, ev.bookingWindowDays, ev.fields?.windowMonths);
   const durMs = ev.durationMinutes * 60000;
   const stepMs = ev.intervalMinutes * 60000;
   const before = ev.bufferBeforeMinutes * 60000;

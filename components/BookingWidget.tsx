@@ -7,6 +7,7 @@ type Props = {
   timeZone: string;
   durationMinutes: number;
   windowDays: number;
+  windowMonths?: number;
   fields: { company: "required" | "optional" | "hidden"; message: "required" | "optional" | "hidden"; phone?: "required" | "optional" | "hidden" };
   /** 店舗を選ぶ予約（パーソナル）のときだけ渡す */
   stores?: { id: string; name: string; address: string }[];
@@ -31,15 +32,16 @@ function dateLabel(day: string) {
   return `${m}月${d}日(${WEEK[w]})`;
 }
 
-export default function BookingWidget({ slug, color, timeZone, durationMinutes, windowDays, fields, stores }: Props) {
+export default function BookingWidget({ slug, color, timeZone, durationMinutes, windowDays, windowMonths, fields, stores }: Props) {
   const [store, setStore] = useState<string | null>(stores && stores.length === 1 ? stores[0].id : null);
   const storeObj = stores?.find((x) => x.id === store);
   const today = useMemo(() => todayIn(timeZone), [timeZone]);
   const [ty, tm] = today.split("-").map(Number);
   const lastDay = useMemo(() => {
     const [y, m, d] = today.split("-").map(Number);
+    if (windowMonths != null && windowMonths >= 0) return ymd(y, m + windowMonths, 0);
     return ymd(y, m - 1, d + windowDays);
-  }, [today, windowDays]);
+  }, [today, windowDays, windowMonths]);
 
   const [month, setMonth] = useState({ y: ty, m: tm - 1 }); // m: 0-11
   const [slots, setSlots] = useState<Record<string, string[]>>({});

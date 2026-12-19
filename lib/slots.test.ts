@@ -111,3 +111,11 @@ test("日にちで締め切る：明後日以降なら今日の23:59でも取れ
   const sunday = jst("2026-11-29T09:00");
   assert.deepEqual(computeSlots(ev2, rules, [], "2026-11-30", "2026-11-30", sunday)["2026-11-30"], []); // 日曜から見て月曜は明日 → 不可
 });
+
+test("windowMonths=1 なら来月末まで", async () => {
+  const { lastBookableDate } = await import("./time.ts");
+  assert.equal(lastBookableDate("2026-12-19", 30, 1), "2027-01-31");
+  assert.equal(lastBookableDate("2026-12-19", 30, 0), "2026-12-31");
+  assert.equal(lastBookableDate("2027-01-31", 30, 1), "2027-02-28");
+  assert.equal(lastBookableDate("2026-12-19", 30, null), "2027-01-18");
+});

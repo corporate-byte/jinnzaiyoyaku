@@ -378,9 +378,20 @@ export default function SettingsEditor({ initial, personal = false, version = ""
                   )}
                 </div>
                 <label className="field">
-                  何日先まで予約できるか
-                  <input type="number" min={1} value={m.bookingWindowDays} onChange={(e) => upMenu(i, (x) => void (x.bookingWindowDays = +e.target.value))} />
+                  いつまで予約できるか
+                  <select value={m.fields.windowMonths == null ? "days" : String(m.fields.windowMonths)} onChange={(e) => upMenu(i, (x) => { const v = e.target.value; if (v === "days") delete x.fields.windowMonths; else x.fields.windowMonths = +v; })}>
+                    <option value="days">日数で決める</option>
+                    <option value="0">今月末まで</option>
+                    <option value="1">来月末まで（今月と来月）</option>
+                    <option value="2">再来月末まで</option>
+                  </select>
                 </label>
+                {m.fields.windowMonths == null && (
+                  <label className="field">
+                    何日先まで予約できるか
+                    <input type="number" min={1} value={m.bookingWindowDays} onChange={(e) => upMenu(i, (x) => void (x.bookingWindowDays = +e.target.value))} />
+                  </label>
+                )}
                 <label className="field">
                   場所
                   <select

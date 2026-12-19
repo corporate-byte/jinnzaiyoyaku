@@ -196,7 +196,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               <strong>{e.name}{!e.active && <span className="muted small">（非公開）</span>}</strong>
               <div className="small muted">
                 {e.durationMinutes}分・{e.intervalMinutes}分刻み・前後の間隔 {e.bufferBeforeMinutes}/{e.bufferAfterMinutes}分・
-                {e.minNoticeMinutes >= 60 ? `${Math.round(e.minNoticeMinutes / 60)}時間前` : `${e.minNoticeMinutes}分前`}まで・{e.bookingWindowDays}日先まで・{LOCATION[e.location.type]}{priceText(e) && `・${priceText(e)}`}
+                {e.minNoticeMinutes >= 60 ? `${Math.round(e.minNoticeMinutes / 60)}時間前` : `${e.minNoticeMinutes}分前`}まで・{e.fields.windowMonths == null ? `${e.bookingWindowDays}日先まで` : ["今月末まで", "来月末まで", "再来月末まで"][e.fields.windowMonths] ?? `${e.fields.windowMonths}か月後の月末まで`}・{LOCATION[e.location.type]}{priceText(e) && `・${priceText(e)}`}
               </div>
               <Link className="small" href={`/${e.slug}`} target="_blank">/{e.slug} ↗</Link>
             </div>
