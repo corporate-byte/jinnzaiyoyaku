@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
     const cancelUrl = `${appUrl}/cancel/${eventId}?sig=${sign(eventId)}`;
     const lines = [
       `予約メニュー: ${ev.name}`,
+      ev.location.type === "zoom" && ev.location.url && `Zoom: ${ev.location.url}`,
       store && `店舗: ${store.name}`,
       staffName && `担当: ${staffName}`,
       `お名前: ${name}`,
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
     // 社内へLINE通知（失敗しても予約は成立）
     const when = `${formatJa(start, s.timeZone, { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })}〜${formatJa(end, s.timeZone, { hour: "2-digit", minute: "2-digit" })}`;
     await notifyLine(
-      [`🔔 ${SITE_LABEL}新しい${IS_PERSONAL ? "" : "面談"}予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, store && `店舗: ${store.name}`, trainer && `担当トレーナー: ${trainer.name}`, `メール: ${email}`, phone && `電話: ${phone}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, `管理画面: ${appUrl}/admin`]
+      [`🔔 ${SITE_LABEL}新しい${IS_PERSONAL ? "" : "面談"}予約`, `${name} 様${company ? `（${company}）` : ""}`, when, ev.name, store && `店舗: ${store.name}`, trainer && `担当トレーナー: ${trainer.name}`, `メール: ${email}`, phone && `電話: ${phone}`, message && `メッセージ: ${message.slice(0, 300)}`, created.meetUrl && `Meet: ${created.meetUrl}`, ev.location.type === "zoom" && ev.location.url && `Zoom: ${ev.location.url}`, `管理画面: ${appUrl}/admin`]
         .filter(Boolean)
         .join("\n"),
     ).catch((e) => console.error("notifyLine failed", e));

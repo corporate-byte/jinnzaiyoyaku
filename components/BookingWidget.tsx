@@ -138,7 +138,11 @@ export default function BookingWidget({ slug, color, timeZone, durationMinutes, 
               Google Meet: <a href={done.meetUrl} target="_blank" rel="noreferrer">{done.meetUrl}</a>
             </p>
           )}
-          {done.locationText && <p>場所: {done.locationText}</p>}
+          {done.locationText && (/^https?:\/\//.test(done.locationText) ? (
+            <p>
+              {/zoom\.us/.test(done.locationText) ? "Zoom" : "URL"}: <a href={done.locationText} target="_blank" rel="noreferrer">{done.locationText}</a>
+            </p>
+          ) : <p>場所: {done.locationText}</p>)}
           {done.staffName && <p>担当: {done.staffName}</p>}
           {done.price && <p>料金: {done.price}</p>}
           {done.mailSent && <p className="ok">{form.email} 宛に、お振込先などのご案内メールをお送りしました。</p>}
