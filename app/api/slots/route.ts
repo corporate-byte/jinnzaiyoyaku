@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       const store = findStore(s, q.get("store") ?? "");
       if (!store) return NextResponse.json({ error: "店舗を選んでください" }, { status: 400 });
       const trainers = trainersFor(s, store.id);
-      const { busy } = await trainerBusy(trainers, min, max);
+      const { busy } = await trainerBusy(trainers, min, max, s.timeZone);
       return NextResponse.json({ timeZone: s.timeZone, slots: unionSlots(ev, storeRules(s, store), trainers, busy, from, to) });
     }
     const av = await getAvailability(s, min, max);

@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       store = findStore(s, String(b.store ?? ""));
       if (!store) return NextResponse.json({ error: "店舗を選んでください" }, { status: 400 });
       const trainers = trainersFor(s, store.id);
-      const { busy, booked } = await trainerBusy(trainers, min, max);
+      const { busy, booked } = await trainerBusy(trainers, min, max, s.timeZone);
       trainer = chooseTrainer(ev, storeRules(s, store), trainers, busy, booked, start.toISOString());
       if (!trainer) return NextResponse.json({ error: "この時間はすでに埋まっています。別の時間を選んでください。" }, { status: 409 });
     } else {
